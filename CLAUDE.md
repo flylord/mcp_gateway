@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Skeleton in progress. Commands:
 - `scripts/app-manager.sh start|stop|restart|status`: run the API on the host (port from `app/api/.env`, default 3010). Needs the shared devdb running.
 - In `app/`: `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.
+- Deploy: Human runs `python3 scripts/deploy.py` (dry run) and `python3 scripts/deploy.py --go`, host from gitignored `scripts/.env` (template `scripts/.env.example`). Claude never runs it.
 - Details in `.project_docs/`.
 
 ## Project management
