@@ -41,7 +41,7 @@ describeDb('/mcp/<name> access', () => {
 
   it('lets a valid token with a grant past the guard', async () => {
     const response = await request(app.getHttpServer()).post('/mcp/b2b').set('Authorization', `Bearer ${await token('b2b')}`);
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(502);
   });
 
   it('rejects a token for /mcp/a on /mcp/b', async () => {

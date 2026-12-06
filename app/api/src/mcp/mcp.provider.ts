@@ -5,6 +5,8 @@ import { AccessTokenVerifier } from '../oauth/access-tokens.js';
 import { UPSTREAM_GRANTS, type UpstreamGrants } from '../oauth/authorize.js';
 import { McpAccess } from './mcp-access.js';
 import { McpAuthGuard } from './mcp-auth.guard.js';
+import { McpProxy } from './mcp-proxy.js';
+import { noUpstreamAuthorization, UPSTREAM_AUTHORIZATION } from './upstream-authorization.js';
 
 export const mcpProviders: Provider[] = [
   {
@@ -14,4 +16,6 @@ export const mcpProviders: Provider[] = [
     inject: [GATEWAY_CONFIG, AccessTokenVerifier, UPSTREAM_GRANTS],
   },
   McpAuthGuard,
+  McpProxy,
+  { provide: UPSTREAM_AUTHORIZATION, useValue: noUpstreamAuthorization },
 ];

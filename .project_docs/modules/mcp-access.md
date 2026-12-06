@@ -1,12 +1,12 @@
 # MCP access check
 
 ## Responsibility
-Decides whether a request to `/mcp/<name>` may pass to the upstream. Does not proxy yet: an allowed request gets 501 `{"error":"not_implemented"}`.
+Decides whether a request to `/mcp/<name>` may pass to the upstream. An allowed request goes to the proxy, see [mcp-proxy.md](mcp-proxy.md).
 
 ## Entry points and key files
 - `app/api/src/mcp/mcp-access.ts`: `McpAccess.check(name, authorization)`, returns `allowed` (with claims), `not_found`, `unauthorized` (challenge and error) or `forbidden`
 - `app/api/src/mcp/mcp-auth.guard.ts`: `McpAuthGuard`, maps the result to HTTP and stores claims on `req.mcpClaims` (`McpRequest`)
-- `app/api/src/mcp/mcp.controller.ts`: `McpController`, all methods on `/mcp/:name`, guarded
+- `app/api/src/mcp/mcp.controller.ts`: `McpController`, all methods on `/mcp/:name`, guarded, hands off to `McpProxy`
 - `app/api/src/mcp/mcp.provider.ts`: `mcpProviders` (wires `AccessTokenVerifier` and `UPSTREAM_GRANTS`)
 
 ## Behavior

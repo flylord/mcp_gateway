@@ -1,0 +1,54 @@
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { Request, Response } from 'express';
+import { requestHeaders, responseHeaders } from './proxy-headers.js';
+
+export interface ProxyTarget {
+  url: string;
+  authorization: string | undefined;
+}
+
+export type ProxyOutcome = { kind: 'relayed'; status: number } | { kind: 'unreachable' };
+
+interface RawBodyRequest extends Request {
+  rawBody?: Buffer;
+}
+
+function requestBody(req: RawBodyRequest): BodyInit | undefined {
+  if (req.method !== 'POST') return undefined;
+  if (req.rawBody !== undefined) return new Uint8Array(req.rawBody);
+  if (req.readableEnded) return req.body === undefined ? undefined : JSON.stringify(req.body);
+  return Readable.toWeb(req) as ReadableStream<Uint8Array>;
+}
+
+/** Streams one MCP request to an upstream and its response back without buffering. */
+export class McpProxy {
+  async forward(target: ProxyTarget, req: Request, res: Response): Promise<ProxyOutcome> {
+    const abort = new AbortController();
+    const onClose = (): void => abort.abort();
+    res.on('close', onClose);
+    let upstream: globalThis.Response;
+    try {
+      upstream = await fetch(target.url, {
+        method: req.method,
+        headers: requestHeaders(req.headers, target.authorization),
+        body: requestBody(req),
+        duplex: 'half',
+        redirect: 'manual',
+        signal: abort.signal,
+      } as RequestInit);
+    } catch {
+      res.off('close', onClose);
+      return { kind: 'unreachable' };
+    }
+    res.writeHead(upstream.status, responseHeaders(upstream.headers));
+    res.flushHeaders();
+    if (upstream.body === null) {
+      res.end();
+    } else {
+      await pipeline(Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream), res).catch(() => res.destroy());
+    }
+    res.off('close', onClose);
+    return { kind: 'relayed', status: upstream.status };
+  }
+}
