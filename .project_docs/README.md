@@ -2,7 +2,7 @@
 
 An MCP gateway that will let ChatGPT custom connectors (OAuth) reach Human's own MCP servers (bearer or HTTP Basic). The agreed design lives in the root `CLAUDE.md` and in the research notes of PM project 39. This folder documents only what exists in code.
 
-Current state: skeleton. One NestJS API with a health endpoint, the TypeORM database layer with the initial schema migration, startup validation of `.env` and `upstreams.yaml`, the admin CLI for users, grants and token revocation, the local `scripts/app-manager.sh`, the deploy script with pm2 config, a fake MCP upstream for integration tests, and an empty shared package.
+Current state: skeleton. One NestJS API with a health endpoint, the TypeORM database layer with the initial schema migration, startup validation of `.env` and `upstreams.yaml`, the admin CLI for users, grants and token revocation, the local `scripts/app-manager.sh`, the deploy script with pm2 config, a fake MCP upstream for integration tests, OAuth discovery endpoints with a 401 challenge on `/mcp/<name>`, and an empty shared package.
 
 ## Pages
 
@@ -14,9 +14,10 @@ Current state: skeleton. One NestJS API with a health endpoint, the TypeORM data
 - [configuration.md](configuration.md): environment variables and `upstreams.yaml` schema
 - [deployment.md](deployment.md): deploy script, pm2 config
 - [modules/users-cli.md](modules/users-cli.md): admin CLI, password hashing, TOTP, secret encryption
+- [modules/oauth-discovery.md](modules/oauth-discovery.md): OAuth metadata endpoints and the `WWW-Authenticate` challenge
 
 ## Not yet implemented
 
-OAuth server and login, MCP proxy, TypeORM entities. Do not document them here until code exists.
+OAuth authorize, token and login endpoints, token verification, MCP proxy, TypeORM entities. Do not document them here until code exists.
 
-Last verified: deploy script commit (PM task 493).
+Last verified: OAuth discovery commit (PM task 494).

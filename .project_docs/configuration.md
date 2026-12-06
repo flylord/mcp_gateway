@@ -28,4 +28,4 @@ Gitignored at repo root; template `app/api/upstreams.example.yaml`. Parsed by `p
 
 Result type `Upstream` (`auth.secretEnv` holds the variable name, never the secret).
 
-The loaded `GatewayConfig` is not yet injected into Nest modules.
+The loaded `GatewayConfig` is injected into Nest through the `GATEWAY_CONFIG` provider of `AppModule.forRoot(config)`.
