@@ -1,0 +1,26 @@
+import 'reflect-metadata';
+import { DataSource, type DataSourceOptions } from 'typeorm';
+import type { DatabaseEnv } from './database-env.js';
+import { InitialSchema1765000000000 } from './migrations/1765000000000-initial-schema.js';
+
+export const migrations = [InitialSchema1765000000000];
+
+export function dataSourceOptions(env: DatabaseEnv): DataSourceOptions {
+  return {
+    type: 'mysql',
+    host: env.host,
+    port: env.port,
+    username: env.username,
+    password: env.password,
+    database: env.database,
+    charset: 'utf8mb4_unicode_ci',
+    timezone: 'Z',
+    migrations,
+    migrationsRun: false,
+    synchronize: false,
+  };
+}
+
+export function createDataSource(env: DatabaseEnv): DataSource {
+  return new DataSource(dataSourceOptions(env));
+}

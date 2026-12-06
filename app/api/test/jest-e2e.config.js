@@ -6,6 +6,7 @@ export default {
   extensionsToTreatAsEsm: ['.ts'],
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   testTimeout: 60000,
+  setupFiles: ['<rootDir>/setup/load-env.ts'],
   setupFilesAfterEnv: ['<rootDir>/setup/preload-nest.ts'],
   transform: {
     '^.+\\.ts$': [

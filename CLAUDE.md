@@ -8,6 +8,7 @@ Skeleton only: pnpm workspace in `app/` with a NestJS API (`app/api`, ESM, `GET 
 
 - `pnpm install`, then `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`
 - `pnpm --filter @mcp-gateway/api start:dev` starts the API on `PORT` (default 3000)
+- `pnpm --filter @mcp-gateway/api migration:run` applies TypeORM migrations; DB settings in `app/api/.env` (copy `.env.example`). Local DB `mcp_gateway` and test DB `mcp_gateway_test` on the shared devdb; the migration e2e test runs only when `DATABASE_TEST_NAME` is set.
 - Lint is a strict `tsc` pass (unused code, implicit returns), since typescript-eslint does not support TypeScript 7.
 
 ## Project management

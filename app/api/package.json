@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "migration:run": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/database/run-migrations.js",
     "start": "node dist/main.js",
     "start:dev": "tsc -p tsconfig.build.json && node --watch --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -18,8 +19,11 @@
     "@nestjs/common": "12.5.0",
     "@nestjs/core": "12.5.0",
     "@nestjs/platform-express": "12.5.0",
+    "@nestjs/typeorm": "12.0.3",
+    "mysql2": "3.26.1",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "typeorm": "1.1.3"
   },
   "devDependencies": {
     "@nestjs/testing": "12.5.0",
