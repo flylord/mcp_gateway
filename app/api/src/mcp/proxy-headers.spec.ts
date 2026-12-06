@@ -14,7 +14,7 @@ describe('requestHeaders', () => {
         'mcp-protocol-version': '2025-06-18',
         'last-event-id': '7',
       },
-      'Basic dTpw',
+      { name: 'Authorization', value: 'Basic dTpw' },
     );
     expect(headers).toEqual({
       authorization: 'Basic dTpw',
@@ -24,6 +24,10 @@ describe('requestHeaders', () => {
       'mcp-protocol-version': '2025-06-18',
       'last-event-id': '7',
     });
+  });
+
+  it('sends an API key under its own header and still drops the incoming Authorization', () => {
+    expect(requestHeaders({ authorization: 'Bearer x' }, { name: 'X-Api-Key', value: 'k1' })).toEqual({ 'x-api-key': 'k1' });
   });
 
   it('drops the incoming Authorization when no upstream credential is given', () => {

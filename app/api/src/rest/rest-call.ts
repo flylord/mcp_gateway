@@ -85,15 +85,15 @@ async function readCapped(response: Response, max: number): Promise<{ body: stri
   return { body: truncated ? body.replace(/�$/, '') : body, truncated };
 }
 
-function requestHeaders(request: RestRequest, authorization: string): Headers {
+function requestHeaders(request: RestRequest, credential: RestToolContext['credential']): Headers {
   const headers = new Headers({ Accept: 'application/json' });
   for (const [key, value] of Object.entries(request.headers ?? {})) {
     if (value !== undefined && value !== null) {
       headers.set(key, scalar(value));
     }
   }
-  if (authorization !== '') {
-    headers.set('Authorization', authorization);
+  if (credential.value !== '') {
+    headers.set(credential.name, credential.value);
   }
   if (request.body !== undefined) {
     headers.set('Content-Type', 'application/json');
@@ -116,7 +116,7 @@ export async function executeRestCall(request: RestRequest, context: RestToolCon
   try {
     response = await fetch(url, {
       method: request.method,
-      headers: requestHeaders(request, context.authorization),
+      headers: requestHeaders(request, context.credential),
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
       redirect: 'manual',
       signal: AbortSignal.any([context.signal, timeout]),

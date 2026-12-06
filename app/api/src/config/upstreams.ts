@@ -1,11 +1,13 @@
 import { isAbsolute, resolve } from 'node:path';
 import { parse } from 'yaml';
+import { parseYamlTools, type YamlToolConfig } from '../rest/yaml-tools.js';
 
-export type UpstreamAuthType = 'bearer' | 'basic';
+export type UpstreamAuthType = 'bearer' | 'basic' | 'api_key';
 export type UpstreamAuthMode = 'shared' | 'per_user';
 export type UpstreamType = 'mcp' | 'rest';
 
-export type UpstreamAuth = { type: UpstreamAuthType; mode: 'shared'; secretEnv: string } | { type: UpstreamAuthType; mode: 'per_user' };
+/** `header` is the header name for type api_key. */
+export type UpstreamAuth = { type: UpstreamAuthType; header?: string } & ({ mode: 'shared'; secretEnv: string } | { mode: 'per_user' });
 
 /** OpenAPI source of a rest upstream: spec file path or URL, allowed operationIds, optional description overrides. */
 export interface OpenApiConfig {
@@ -20,10 +22,13 @@ export interface Upstream {
   url: string;
   auth: UpstreamAuth;
   openapi?: OpenApiConfig;
+  tools?: YamlToolConfig[];
 }
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const ENV_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
+const HEADER_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
+const RESERVED_KEY_HEADERS = new Set(['accept', 'content-type', 'content-length', 'host', 'cookie', 'mcp-session-id', 'mcp-protocol-version']);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -95,7 +100,7 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
       problems.push(`${at} must be a mapping`);
       return;
     }
-    const { name, url, auth, type: kind = 'mcp', openapi } = entry;
+    const { name, url, auth, type: kind = 'mcp', openapi, tools } = entry;
     if (kind !== 'mcp' && kind !== 'rest') problems.push(`${at}.type must be mcp or rest`);
     let openapiConfig: OpenApiConfig | undefined;
     if (openapi !== undefined) {
@@ -103,6 +108,14 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
         problems.push(`${at}.openapi is only allowed with type rest`);
       } else {
         openapiConfig = parseOpenApi(openapi, `${at}.openapi`, baseDir, problems);
+      }
+    }
+    let toolsConfig: YamlToolConfig[] | undefined;
+    if (tools !== undefined) {
+      if (kind !== 'rest') {
+        problems.push(`${at}.tools is only allowed with type rest`);
+      } else {
+        toolsConfig = parseYamlTools(tools, `${at}.tools`, problems);
       }
     }
     if (typeof name !== 'string' || !NAME_PATTERN.test(name)) {
@@ -117,8 +130,15 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
       problems.push(`${at}.auth must be a mapping`);
       return;
     }
-    const { type, mode, secret_env: secretEnv } = auth;
-    if (type !== 'bearer' && type !== 'basic') problems.push(`${at}.auth.type must be bearer or basic`);
+    const { type, mode, secret_env: secretEnv, header } = auth;
+    if (type !== 'bearer' && type !== 'basic' && type !== 'api_key') problems.push(`${at}.auth.type must be bearer, basic or api_key`);
+    if (type === 'api_key') {
+      if (typeof header !== 'string' || !HEADER_PATTERN.test(header) || RESERVED_KEY_HEADERS.has(header.toLowerCase())) {
+        problems.push(`${at}.auth.header is required for type api_key and must be a header name other than ${[...RESERVED_KEY_HEADERS].join(', ')}`);
+      }
+    } else if (header !== undefined) {
+      problems.push(`${at}.auth.header is only allowed with type api_key`);
+    }
     if (mode !== 'shared' && mode !== 'per_user') problems.push(`${at}.auth.mode must be shared or per_user`);
     if (mode === 'shared') {
       if (typeof secretEnv !== 'string' || !ENV_PATTERN.test(secretEnv)) {
@@ -130,9 +150,16 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
       problems.push(`${at}.auth.secret_env is only allowed with mode shared`);
     }
     if (problems.length === 0) {
-      const authOut: UpstreamAuth =
-        mode === 'shared' ? { type: type as UpstreamAuthType, mode, secretEnv: secretEnv as string } : { type: type as UpstreamAuthType, mode: 'per_user' };
-      result.push({ name: name as string, type: kind as UpstreamType, url: url as string, auth: authOut, ...(openapiConfig && { openapi: openapiConfig }) });
+      const base = { type: type as UpstreamAuthType, ...(type === 'api_key' && { header: header as string }) };
+      const authOut: UpstreamAuth = mode === 'shared' ? { ...base, mode, secretEnv: secretEnv as string } : { ...base, mode: 'per_user' };
+      result.push({
+        name: name as string,
+        type: kind as UpstreamType,
+        url: url as string,
+        auth: authOut,
+        ...(openapiConfig && { openapi: openapiConfig }),
+        ...(toolsConfig && { tools: toolsConfig }),
+      });
     }
   });
 

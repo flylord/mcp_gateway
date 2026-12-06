@@ -3,6 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, type CallToolResult, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { Request, Response } from 'express';
 import type { Upstream } from '../config/upstreams.js';
+import type { CredentialHeader } from '../mcp/upstream-authorization.js';
 import type { RestToolRegistry } from './rest-tools.js';
 
 function toolError(text: string): CallToolResult {
@@ -13,7 +14,7 @@ function toolError(text: string): CallToolResult {
 export class RestMcpServer {
   constructor(private readonly registry: RestToolRegistry) {}
 
-  async handle(upstream: Upstream, authorization: string, req: Request, res: Response): Promise<{ status: number }> {
+  async handle(upstream: Upstream, credential: CredentialHeader, req: Request, res: Response): Promise<{ status: number }> {
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
       res.status(405).end();
@@ -26,7 +27,7 @@ export class RestMcpServer {
       const tool = this.registry.tool(upstream.name, request.params.name);
       if (tool === undefined) return toolError(`Unknown tool "${request.params.name}"`);
       try {
-        return await tool.call(request.params.arguments ?? {}, { upstream, authorization, signal: abort.signal });
+        return await tool.call(request.params.arguments ?? {}, { upstream, credential, signal: abort.signal });
       } catch (error) {
         return toolError(error instanceof Error ? error.message : String(error));
       }

@@ -93,7 +93,7 @@ describeDb('rest upstream served by the gateway', () => {
     const response = await post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'greet', arguments: { who: 'bob' } } });
     expect(response.body.result.content).toEqual([{ type: 'text', text: 'hello bob' }]);
     expect(seen[0]!.args).toEqual({ who: 'bob' });
-    expect(seen[0]!.ctx.authorization).toBe('Bearer alice-key');
+    expect(seen[0]!.ctx.credential).toEqual({ name: 'Authorization', value: 'Bearer alice-key' });
     expect(seen[0]!.ctx.upstream.url).toBe('https://api.test/v1');
     await new Promise((r) => setTimeout(r, 50));
     const rows = await db.query('SELECT upstream, tool, status FROM audit_log');

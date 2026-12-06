@@ -5,15 +5,28 @@ import { openCredential, type StoredCredential } from '../crypto/credential-box.
 
 export const UPSTREAM_AUTHORIZATION = Symbol('UPSTREAM_AUTHORIZATION');
 
-export type UpstreamCredential = { kind: 'ok'; authorization: string } | { kind: 'missing' };
+/** Header that carries the upstream credential, Authorization or an API key header. */
+export interface CredentialHeader {
+  name: string;
+  value: string;
+}
 
-/** Supplies the Authorization header value for a user's request to an upstream. */
+export type UpstreamCredential = { kind: 'ok'; header: CredentialHeader } | { kind: 'missing' };
+
+/** Supplies the credential header for a user's request to an upstream. */
 export interface UpstreamAuthorization {
   authorization(upstream: Upstream, userId: number): Promise<UpstreamCredential>;
 }
 
-function header(type: Upstream['auth']['type'], secret: string): string {
-  return type === 'bearer' ? `Bearer ${secret}` : `Basic ${Buffer.from(secret, 'utf8').toString('base64')}`;
+/** Builds the header sent upstream for a secret under the upstream's auth type. */
+export function credentialHeader(auth: Upstream['auth'], secret: string): CredentialHeader {
+  if (auth.type === 'api_key') {
+    return { name: auth.header!, value: secret };
+  }
+  if (auth.type === 'basic') {
+    return { name: 'Authorization', value: `Basic ${Buffer.from(secret, 'utf8').toString('base64')}` };
+  }
+  return { name: 'Authorization', value: `Bearer ${secret}` };
 }
 
 /** Shared secrets from the environment, per user secrets decrypted from user_credentials. */
@@ -40,6 +53,6 @@ export class DbUpstreamAuthorization implements UpstreamAuthorization {
         }
       }
     }
-    return secret ? { kind: 'ok', authorization: header(auth.type, secret) } : { kind: 'missing' };
+    return secret ? { kind: 'ok', header: credentialHeader(auth, secret) } : { kind: 'missing' };
   }
 }

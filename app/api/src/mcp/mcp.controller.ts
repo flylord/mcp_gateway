@@ -49,11 +49,11 @@ export class McpController {
       return;
     }
     if (upstream.type === 'rest') {
-      const served = await this.restServer.handle(upstream, credential.authorization, req, res);
+      const served = await this.restServer.handle(upstream, credential.header, req, res);
       log(served.status < 400 ? 'ok' : `http_${served.status}`);
       return;
     }
-    const outcome = await this.proxy.forward({ url: upstream.url, authorization: credential.authorization }, req, res);
+    const outcome = await this.proxy.forward({ url: upstream.url, header: credential.header }, req, res);
     switch (outcome.kind) {
       case 'relayed':
         log(outcome.status < 400 ? 'ok' : `http_${outcome.status}`);

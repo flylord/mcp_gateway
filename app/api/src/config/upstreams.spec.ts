@@ -58,6 +58,35 @@ upstreams:
     );
   });
 
+  it('parses api_key auth with its header and validates the header', () => {
+    const base = 'upstreams:\n  - { name: a, url: "https://a.test/mcp", auth: { type: api_key, mode: per_user';
+    expect(parseUpstreams(`${base}, header: X-Api-Key } }`, env)[0]!.auth).toEqual({ type: 'api_key', header: 'X-Api-Key', mode: 'per_user' });
+    expect(() => parseUpstreams(`${base} } }`, env)).toThrow('upstreams[0].auth.header is required for type api_key');
+    expect(() => parseUpstreams(`${base}, header: "bad header" } }`, env)).toThrow('upstreams[0].auth.header is required for type api_key');
+    expect(() => parseUpstreams(`${base}, header: Content-Type } }`, env)).toThrow('upstreams[0].auth.header is required for type api_key');
+    expect(() => parseUpstreams(base.replace('api_key', 'bearer') + ', header: X-Api-Key } }', env)).toThrow('auth.header is only allowed with type api_key');
+  });
+
+  it('parses a hand written tools block only for type rest', () => {
+    const yaml = `
+upstreams:
+  - name: a
+    type: rest
+    url: https://a.test/api
+    auth: { type: bearer, mode: per_user }
+    tools:
+      - name: get_item
+        method: get
+        path: /items/{id}
+        parameters:
+          - { name: id, in: path, type: integer }
+`;
+    expect(parseUpstreams(yaml, env)[0]!.tools).toEqual([
+      { name: 'get_item', method: 'GET', path: '/items/{id}', readOnly: true, parameters: [{ name: 'id', in: 'path', type: 'integer', required: true }] },
+    ]);
+    expect(() => parseUpstreams(yaml.replace('type: rest', 'type: mcp'), env)).toThrow('upstreams[0].tools is only allowed with type rest');
+  });
+
   it('accepts type rest and rejects unknown types', () => {
     const rest = parseUpstreams('upstreams:\n  - { name: a, type: rest, url: "https://a.test/api", auth: { type: bearer, mode: per_user } }', env);
     expect(rest[0]!.type).toBe('rest');

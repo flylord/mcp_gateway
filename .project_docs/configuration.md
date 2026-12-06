@@ -26,10 +26,12 @@ Gitignored at repo root; template `app/api/upstreams.example.yaml`. Parsed by `p
 - `name`: matches `^[a-z0-9][a-z0-9_-]{0,63}$`, unique.
 - `type`: optional, `mcp` (default, proxied) or `rest` (gateway serves MCP itself, see [modules/rest-mcp.md](modules/rest-mcp.md)).
 - `url`: http or https URL; for `rest` the base URL of the REST API.
-- `auth.type`: `bearer` or `basic`.
+- `auth.type`: `bearer`, `basic` or `api_key`.
+- `auth.header`: required for `api_key` and only allowed there; a valid header name other than `Accept`, `Content-Type`, `Content-Length`, `Host`, `Cookie`, `Mcp-Session-Id`, `Mcp-Protocol-Version`.
 - `auth.mode`: `shared` or `per_user`.
 - `auth.secret_env`: required with `shared` (an uppercase env variable name that must be set), forbidden with `per_user`.
 - `openapi`: only with `type: rest`. `spec` (file path, relative to the upstreams file directory, or http(s) URL, read once at startup), `operations` (non empty list of allowed operationIds), `descriptions` (optional map from a listed operationId to a tool description). See [modules/rest-mcp.md](modules/rest-mcp.md).
+- `tools`: only with `type: rest`. Hand written tools for an API without a spec; see [modules/rest-mcp.md](modules/rest-mcp.md).
 
 Known upstreams in the template, all `per_user` because each upstream's own token or WordPress user decides the allowed tools:
 

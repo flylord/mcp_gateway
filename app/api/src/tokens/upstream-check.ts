@@ -1,3 +1,5 @@
+import type { CredentialHeader } from '../mcp/upstream-authorization.js';
+
 export type CheckResult = { ok: true } | { ok: false; reason: string };
 
 const INITIALIZE = {
@@ -7,14 +9,14 @@ const INITIALIZE = {
   params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mcp-gateway-check', version: '1.0.0' } },
 };
 
-/** Sends one initialize to the upstream with the given Authorization header and reports whether it was accepted. */
-export async function checkUpstream(url: string, authorization: string, timeoutMs: number): Promise<CheckResult> {
+/** Sends one initialize to the upstream with the given credential header and reports whether it was accepted. */
+export async function checkUpstream(url: string, credential: CredentialHeader, timeoutMs: number): Promise<CheckResult> {
   const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: { authorization, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      headers: { [credential.name]: credential.value, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify(INITIALIZE),
       redirect: 'manual',
       signal,
@@ -25,7 +27,7 @@ export async function checkUpstream(url: string, authorization: string, timeoutM
   const text = await response.text().catch(() => '');
   const sessionId = response.headers.get('mcp-session-id');
   if (sessionId !== null) {
-    await fetch(url, { method: 'DELETE', headers: { authorization, 'mcp-session-id': sessionId }, signal: AbortSignal.timeout(timeoutMs) })
+    await fetch(url, { method: 'DELETE', headers: { [credential.name]: credential.value, 'mcp-session-id': sessionId }, signal: AbortSignal.timeout(timeoutMs) })
       .then((r) => r.body?.cancel())
       .catch(() => undefined);
   }

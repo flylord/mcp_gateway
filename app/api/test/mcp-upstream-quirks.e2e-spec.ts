@@ -34,7 +34,7 @@ describeDb('known upstream quirks through the proxy', () => {
     const config = await testConfig(issuer, names, urls);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
       .overrideProvider(UPSTREAM_AUTHORIZATION)
-      .useValue({ authorization: async (upstream: { name: string }) => ({ kind: 'ok', authorization: credentials[upstream.name] }) })
+      .useValue({ authorization: async (upstream: { name: string }) => ({ kind: 'ok', header: { name: 'Authorization', value: credentials[upstream.name] } }) })
       .compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     await app.listen(0, '127.0.0.1');

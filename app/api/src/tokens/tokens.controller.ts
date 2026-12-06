@@ -73,7 +73,7 @@ export class TokensController {
         await this.render(res, session, 200, `${upstream.name}: Check is not available for REST upstreams.`);
         return;
       }
-      const result = await checkUpstream(upstream.url, credential.authorization, this.config.env.upstreamTimeoutMs);
+      const result = await checkUpstream(upstream.url, credential.header, this.config.env.upstreamTimeoutMs);
       if (result.ok) await this.render(res, session, 200, undefined, `${upstream.name}: The token works.`);
       else await this.render(res, session, 200, `${upstream.name}: ${result.reason}`);
       return;

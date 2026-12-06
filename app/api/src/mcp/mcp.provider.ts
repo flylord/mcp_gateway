@@ -11,6 +11,7 @@ import { McpProxy } from './mcp-proxy.js';
 import { RestMcpServer } from '../rest/rest-mcp-server.js';
 import { OpenApiToolSource } from '../rest/openapi-tools.js';
 import { DEFAULT_MAX_RESPONSE_BYTES } from '../rest/rest-call.js';
+import { YamlToolSource } from '../rest/yaml-tools.js';
 import { REST_TOOL_SOURCES, RestToolRegistry, type RestToolSource } from '../rest/rest-tools.js';
 import { ToolCallRateLimiter } from './rate-limiter.js';
 import { DbUpstreamAuthorization, UPSTREAM_AUTHORIZATION } from './upstream-authorization.js';
@@ -37,9 +38,10 @@ export const mcpProviders: Provider[] = [
   },
   {
     provide: REST_TOOL_SOURCES,
-    useFactory: async (config: GatewayConfig): Promise<RestToolSource[]> => [
-      await OpenApiToolSource.load(config.upstreams, { timeoutMs: config.env.upstreamTimeoutMs, maxResponseBytes: DEFAULT_MAX_RESPONSE_BYTES }),
-    ],
+    useFactory: async (config: GatewayConfig): Promise<RestToolSource[]> => {
+      const options = { timeoutMs: config.env.upstreamTimeoutMs, maxResponseBytes: DEFAULT_MAX_RESPONSE_BYTES };
+      return [await OpenApiToolSource.load(config.upstreams, options), new YamlToolSource(options)];
+    },
     inject: [GATEWAY_CONFIG],
   },
   {

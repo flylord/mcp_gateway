@@ -12,6 +12,9 @@ function inputs(type: UpstreamAuthType): string {
     return `<label>User<input name="basic_user" autocomplete="off" required></label>
 <label>Application password<input name="basic_password" type="password" autocomplete="new-password" required></label>`;
   }
+  if (type === 'api_key') {
+    return '<label>API key<input name="token" type="password" autocomplete="new-password" required></label>';
+  }
   return '<label>Token<input name="token" type="password" autocomplete="new-password" required></label>';
 }
 

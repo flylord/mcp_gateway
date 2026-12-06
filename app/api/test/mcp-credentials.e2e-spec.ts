@@ -22,6 +22,8 @@ const auths: Record<string, Upstream['auth']> = {
   user_bearer: { type: 'bearer', mode: 'per_user' },
   user_basic: { type: 'basic', mode: 'per_user' },
   user_missing: { type: 'bearer', mode: 'per_user' },
+  shared_key: { type: 'api_key', header: 'X-Api-Key', mode: 'shared', secretEnv: 'TEST_SHARED_KEY' },
+  user_key: { type: 'api_key', header: 'X-Api-Key', mode: 'per_user' },
 };
 const names = Object.keys(auths);
 
@@ -34,6 +36,7 @@ describeDb('upstream credential injection', () => {
   beforeAll(async () => {
     process.env.TEST_SHARED_BEARER = 'shared-token';
     process.env.TEST_SHARED_BASIC = 'wpadmin:abcd efgh ijkl';
+    process.env.TEST_SHARED_KEY = 'shared-key';
     for (const name of names) servers[name] = await startFakeMcpServer({ sessions: false });
     const config = await testConfig(issuer, names, Object.fromEntries(names.map((n) => [n, servers[n]!.url])));
     config.upstreams = config.upstreams.map((u) => ({ ...u, auth: auths[u.name]! }));
@@ -51,6 +54,7 @@ describeDb('upstream credential injection', () => {
       db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, upstream, sealCredential(config.env.encryptionKey, userId, upstream, secret)]);
     await store('user_bearer', 'alice-token');
     await store('user_basic', 'alice:app pass word');
+    await store('user_key', 'alice-key');
     for (const name of names) {
       tokens[name] = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/${name}`, scope: undefined });
     }
@@ -76,6 +80,16 @@ describeDb('upstream credential injection', () => {
     const response = await post(name);
     expect(response.status).toBe(200);
     expect(servers[name]!.requests[0]!.headers.authorization).toBe(expected);
+  });
+
+  it.each([
+    ['shared_key', 'shared-key'],
+    ['user_key', 'alice-key'],
+  ])('sends the %s API key in its configured header and no Authorization', async (name, expected) => {
+    const response = await post(name);
+    expect(response.status).toBe(200);
+    expect(servers[name]!.requests[0]!.headers['x-api-key']).toBe(expected);
+    expect(servers[name]!.requests[0]!.headers.authorization).toBeUndefined();
   });
 
   it('answers a missing per user credential without calling the upstream', async () => {

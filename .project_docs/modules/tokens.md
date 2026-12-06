@@ -19,9 +19,9 @@ Web page where a signed in user enters, replaces and deletes personal upstream c
 
 ## Behavior
 1. `GET /tokens` lists upstreams from `upstreams.yaml` with `auth.mode: per_user` that the user is granted in `user_upstreams`. Each shows `Not set` or `Saved, last changed <UTC time>`, a form to save or replace, and a delete button when saved.
-2. `bearer` upstreams have one `token` field; `basic` upstreams have `basic_user` and `basic_password`, stored as `user:password` (a colon in the user gives 400).
+2. `bearer` upstreams have one `token` field (labelled Token), `api_key` upstreams the same field labelled API key; `basic` upstreams have `basic_user` and `basic_password`, stored as `user:password` (a colon in the user gives 400).
 3. `POST /tokens/:name` with `action=save`, `action=delete` or `action=check`. An upstream not offered to the user (not granted, shared, unknown) gives 404. Empty input gives 400 with the page re-rendered. Success redirects 303 to `/tokens`.
-4. Check button (shown when a token is saved): `action=check` reads the credential through `UPSTREAM_AUTHORIZATION` and `checkUpstream()` (`app/api/src/tokens/upstream-check.ts`) sends one `initialize` POST with it, timeout `UPSTREAM_TIMEOUT_MS`. A returned `Mcp-Session-Id` is ended with a DELETE. The page is re-rendered with 200 and `<name>: The token works.` or a reason (rejected on 401 or 403, other HTTP status, no `result` in the body, unreachable, timeout). No saved token gives 400.
+4. Check button (shown when a token is saved): `action=check` reads the credential through `UPSTREAM_AUTHORIZATION` and `checkUpstream()` (`app/api/src/tokens/upstream-check.ts`) sends one `initialize` POST with it in its credential header, timeout `UPSTREAM_TIMEOUT_MS`. A returned `Mcp-Session-Id` is ended with a DELETE. The page is re-rendered with 200 and `<name>: The token works.` or a reason (rejected on 401 or 403, other HTTP status, no `result` in the body, unreachable, timeout). No saved token gives 400.
 5. Storage: `sealCredential()` from `app/api/src/crypto/credential-box.ts` (AES-256-GCM with `GATEWAY_ENCRYPTION_KEY`, AAD is user id plus upstream name), upsert into `user_credentials` with `key_version` `CREDENTIAL_KEY_VERSION` (1). Read by `DbUpstreamAuthorization` ([mcp-proxy.md](mcp-proxy.md)).
 
 ## Headers

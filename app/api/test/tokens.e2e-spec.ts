@@ -28,9 +28,10 @@ describeDb('my tokens page', () => {
 
   beforeAll(async () => {
     upstream = await startFakeMcpServer({ sessions: true, requiredAuthorization: 'Bearer secret-one' });
-    config = await testConfig(issuer, ['b2b', 'djia', 'ponude', 'shared'], { b2b: upstream.url });
+    config = await testConfig(issuer, ['b2b', 'djia', 'ponude', 'shared', 'keyed'], { b2b: upstream.url });
     config.upstreams = config.upstreams.map((u) => {
       if (u.name === 'djia') return { ...u, auth: { type: 'basic', mode: 'per_user' } };
+      if (u.name === 'keyed') return { ...u, auth: { type: 'api_key', header: 'X-Api-Key', mode: 'per_user' } };
       if (u.name === 'shared') return { ...u, auth: { type: 'bearer', mode: 'shared', secretEnv: 'SHARED_SECRET' } };
       return u;
     });
@@ -38,7 +39,7 @@ describeDb('my tokens page', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     db = app.get(DataSource);
-    admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['b2b', 'djia', 'ponude', 'shared'] });
+    admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['b2b', 'djia', 'ponude', 'shared', 'keyed'] });
   });
 
   beforeEach(async () => {
@@ -53,7 +54,7 @@ describeDb('my tokens page', () => {
 
   async function createUser(username: string, changed = true) {
     const created = await admin.createUser(username);
-    for (const name of ['b2b', 'djia', 'shared']) await admin.grant(username, name);
+    for (const name of ['b2b', 'djia', 'shared', 'keyed']) await admin.grant(username, name);
     if (changed) await db.query('UPDATE users SET must_change_password = 0 WHERE username = ?', [username]);
     const secret = base32Decode(new URL(created.totpUri).searchParams.get('secret')!);
     return { password: created.password, totp: () => totpCode(secret, Date.now()) };
@@ -118,6 +119,14 @@ describeDb('my tokens page', () => {
 
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'delete' })).status).toBe(303);
     expect(await stored('alice')).toHaveLength(0);
+  });
+
+  it('offers an API key field for an api_key upstream and saves the key', async () => {
+    const { agent, tokens, csrf } = await signIn('alice');
+    expect(tokens.text).toContain('API key<input name="token"');
+    expect((await agent.post('/tokens/keyed').type('form').send({ csrf, action: 'save', token: 'key-one' })).status).toBe(303);
+    const rows = await stored('alice');
+    expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('key-one');
   });
 
   it('checks a saved token with one initialize to the upstream', async () => {

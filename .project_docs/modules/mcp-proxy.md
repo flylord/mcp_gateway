@@ -13,7 +13,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 
 ## Behavior
 1. Any method is forwarded with global `fetch` (`redirect: manual`); POST sends `req.rawBody` byte for byte. `main.ts` creates the app with `rawBody: true`; without it the proxy falls back to the unread stream or `JSON.stringify(req.body)`.
-2. Request headers sent: only `Content-Type`, `Accept`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Last-Event-ID`, plus `Authorization` from `UpstreamAuthorization`. The incoming gateway token, `Origin` and cookies are never sent.
+2. Request headers sent: only `Content-Type`, `Accept`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Last-Event-ID`, plus the credential header from `UpstreamAuthorization` (`CredentialHeader` `{ name, value }`: `Authorization`, or the configured header for `api_key`). The incoming gateway token, `Origin` and cookies are never sent.
 3. Response: upstream status unchanged; headers `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version`; for `text/event-stream` also `Cache-Control: no-cache` and `X-Accel-Buffering: no`. Headers are flushed at once and the body is piped without buffering (JSON and SSE, including the long lived GET stream).
 4. Client disconnect aborts the upstream request.
 5. Connection failure before a response: 502 `{"error":"upstream_unavailable"}`, no upstream URL in the body.
@@ -34,7 +34,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 ## Credential injection
 - `shared`: the secret is the env variable named by `auth.secret_env`.
 - `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `openCredential()` from `app/api/src/crypto/credential-box.ts`, which requires `key_version` to equal `CREDENTIAL_KEY_VERSION` and the AAD (user id, upstream name) to match. A row that fails to decrypt (moved to another user or upstream, tampered, unknown key version) is logged as a warning and treated as missing. Rows are written by the My tokens page, see [tokens.md](tokens.md).
-- `bearer` sends `Bearer <secret>`; `basic` sends `Basic base64(<secret>)`, the secret being `user:password`.
+- `credentialHeader()` builds the header: `bearer` sends `Authorization: Bearer <secret>`; `basic` sends `Authorization: Basic base64(<secret>)`, the secret being `user:password`; `api_key` sends the raw secret in `auth.header`.
 - No secret found: `{ kind: 'missing' }`. The upstream is never called; `missingCredentialReply()` in `app/api/src/mcp/missing-credential.ts` answers locally so the connector can still be added before a token exists. The link is `<GATEWAY_ISSUER>/tokens`.
   - POST with JSON RPC messages (single or batch), 200 `application/json`: `initialize` gets a result echoing the client `protocolVersion` (default `2025-06-18`), `capabilities.tools`, `serverInfo.name` = upstream name, and `instructions` with the link; no `Mcp-Session-Id` is issued. `tools/list` gets `{ tools: [] }`. `tools/call` gets a result with `isError: true` and one text item containing the link. `ping` gets `{}`. Any other method gets JSON RPC error `-32001` with the link. Notifications get no entry; notifications only gives 202.
   - GET and DELETE: 405 with `Allow: POST`. A POST body that is not JSON RPC: 403 `{"error":"missing_credential"}` with the link in `error_description`.
@@ -48,7 +48,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 - `app/api/src/mcp/proxy-headers.spec.ts` (unit)
 - `app/api/test/mcp-proxy.e2e-spec.ts` (database, fake MCP server): stateless JSON, SSE reply with upstream credential, session id both ways, GET stream with `Last-Event-ID` kept open past the timeout, DELETE, unreachable upstream, header timeout 504, upstream 401 mapped to 502
 - `app/api/test/mcp-upstream-quirks.e2e-spec.ts` (database, fake MCP servers): one fake per known upstream; b2b and ponude stateless bearer with the upstream's own Host header, djia-builder Basic and POST only with a foreign Origin never forwarded, project_manager session id on POST and GET with SSE replies
-- `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer and basic headers received upstream, missing credential answered locally (tools/call isError with link, initialize, empty tools/list, GET 405), body over 100kb
+- `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer, basic and api_key headers received upstream, missing credential answered locally (tools/call isError with link, initialize, empty tools/list, GET 405), body over 100kb
 - `app/api/src/mcp/missing-credential.spec.ts` (unit): replies per method, batch, notifications, GET, DELETE, invalid body
 - `app/api/src/mcp/tool-calls.spec.ts`, `app/api/src/mcp/rate-limiter.spec.ts` (unit)
 - `app/api/src/mcp/audit-log.spec.ts` (unit), `app/api/test/mcp-audit.e2e-spec.ts` (database): rows hold only the audit columns and no argument, response or token text; statuses for missing credential, unreachable upstream and rate limit; a missing table still returns 200

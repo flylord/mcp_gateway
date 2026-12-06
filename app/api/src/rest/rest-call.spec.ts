@@ -44,7 +44,7 @@ describe('executeRestCall', () => {
 
   const context = (signal = new AbortController().signal): RestToolContext => ({
     upstream: { name: 'api', type: 'rest', url: base, auth: { type: 'bearer', mode: 'per_user' } } as Upstream,
-    authorization: 'Bearer secret',
+    credential: { name: 'Authorization', value: 'Bearer secret' },
     signal,
   });
   const options = { timeoutMs: 2000, maxResponseBytes: 50 };
@@ -58,6 +58,12 @@ describe('executeRestCall', () => {
     expect(result).toEqual({ content: [{ type: 'text', text: '{"ok":true}' }] });
     expect(seen[0]).toMatchObject({ method: 'POST', url: '/v1/pets/a%20b?tag=x&tag=y&limit=2', body: '{"name":"Rex"}' });
     expect(seen[0]!.headers).toMatchObject({ authorization: 'Bearer secret', 'x-trace': 't1', 'content-type': 'application/json', accept: 'application/json' });
+  });
+
+  it('sends an API key in its own header', async () => {
+    await executeRestCall({ method: 'GET', path: '/pets' }, { ...context(), credential: { name: 'X-Api-Key', value: 'k1' } }, options);
+    expect(seen[0]!.headers['x-api-key']).toBe('k1');
+    expect(seen[0]!.headers.authorization).toBeUndefined();
   });
 
   it('maps an error status to a tool error with a short message', async () => {

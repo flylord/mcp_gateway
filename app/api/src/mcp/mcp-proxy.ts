@@ -2,10 +2,11 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
 import { requestHeaders, responseHeaders } from './proxy-headers.js';
+import type { CredentialHeader } from './upstream-authorization.js';
 
 export interface ProxyTarget {
   url: string;
-  authorization: string | undefined;
+  header: CredentialHeader | undefined;
 }
 
 export type ProxyOutcome = { kind: 'relayed'; status: number } | { kind: 'unreachable' } | { kind: 'timeout' } | { kind: 'credential_rejected' };
@@ -38,7 +39,7 @@ export class McpProxy {
     try {
       upstream = await fetch(target.url, {
         method: req.method,
-        headers: requestHeaders(req.headers, target.authorization),
+        headers: requestHeaders(req.headers, target.header),
         body: requestBody(req),
         duplex: 'half',
         redirect: 'manual',

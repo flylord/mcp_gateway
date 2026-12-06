@@ -38,7 +38,7 @@ describeDb('/mcp/<name> proxy', () => {
     config.env.upstreamTimeoutMs = timeoutMs;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
       .overrideProvider(UPSTREAM_AUTHORIZATION)
-      .useValue({ authorization: async (upstream: { name: string }) => (upstream.name === 'sse' ? { kind: 'ok', authorization: 'Bearer upstream-secret' } : { kind: 'ok', authorization: 'Bearer other' }) })
+      .useValue({ authorization: async (upstream: { name: string }) => (upstream.name === 'sse' ? { kind: 'ok', header: { name: 'Authorization', value: 'Bearer upstream-secret' } } : { kind: 'ok', header: { name: 'Authorization', value: 'Bearer other' } }) })
       .compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     await app.listen(0, '127.0.0.1');

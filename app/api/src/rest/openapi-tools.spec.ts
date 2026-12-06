@@ -76,7 +76,7 @@ describe('OpenAPI tools', () => {
   it('calls the API with arguments split by location', async () => {
     const spec = await loadOpenApiSpec(fixture, 1000);
     const [list, get, create] = buildOpenApiTools(upstream(`${base}/api`, ['listPets', 'getPet', 'createPet']), spec, options);
-    const ctx = { upstream: upstream(`${base}/api`, []), authorization: 'Bearer k', signal: new AbortController().signal };
+    const ctx = { upstream: upstream(`${base}/api`, []), credential: { name: 'Authorization', value: 'Bearer k' }, signal: new AbortController().signal };
 
     expect(await list!.call({ limit: 2, tag: ['a', 'b'], 'X-Trace': 't', unknown: 1 }, ctx)).toEqual({ content: [{ type: 'text', text: '{"path":"/api/pets?limit=2&tag=a&tag=b"}' }] });
     expect(seen[0]!.trace).toBe('t');

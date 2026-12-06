@@ -1,11 +1,12 @@
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { Upstream } from '../config/upstreams.js';
+import type { CredentialHeader } from '../mcp/upstream-authorization.js';
 
 export const REST_TOOL_SOURCES = Symbol('REST_TOOL_SOURCES');
 
 export interface RestToolContext {
   upstream: Upstream;
-  authorization: string;
+  credential: CredentialHeader;
   signal: AbortSignal;
 }
 
