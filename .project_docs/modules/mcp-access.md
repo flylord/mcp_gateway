@@ -1,0 +1,22 @@
+# MCP access check
+
+## Responsibility
+Decides whether a request to `/mcp/<name>` may pass to the upstream. Does not proxy yet: an allowed request gets 501 `{"error":"not_implemented"}`.
+
+## Entry points and key files
+- `app/api/src/mcp/mcp-access.ts`: `McpAccess.check(name, authorization)`, returns `allowed` (with claims), `not_found`, `unauthorized` (challenge and error) or `forbidden`
+- `app/api/src/mcp/mcp-auth.guard.ts`: `McpAuthGuard`, maps the result to HTTP and stores claims on `req.mcpClaims` (`McpRequest`)
+- `app/api/src/mcp/mcp.controller.ts`: `McpController`, all methods on `/mcp/:name`, guarded
+- `app/api/src/mcp/mcp.provider.ts`: `mcpProviders` (wires `AccessTokenVerifier` and `UPSTREAM_GRANTS`)
+
+## Behavior
+1. Name not in `upstreams.yaml`: 404.
+2. No `Authorization: Bearer <token>`: 401, `WWW-Authenticate: Bearer resource_metadata="<issuer>/.well-known/oauth-protected-resource/mcp/<name>"`, body `{"error":"unauthorized"}`.
+3. `AccessTokenVerifier.verify(token, <issuer>/mcp/<name>)` fails (signature, expiry, `iss`, `aud` not exactly this route, disabled user, revoked generation): 401 with `error="invalid_token"` in the challenge, body `{"error":"invalid_token"}`. A token for `/mcp/a` is rejected on `/mcp/b`.
+4. No row in `user_upstreams` for the user and name (`DbUpstreamGrants`): 403 `{"error":"forbidden", ...}`.
+5. Otherwise the handler runs with `req.mcpClaims` set.
+
+## Tests and verification
+- `app/api/src/mcp/mcp-access.spec.ts` (unit, fakes)
+- `app/api/test/mcp-auth.e2e-spec.ts` (database)
+- `app/api/test/oauth-discovery.e2e-spec.ts` (challenge headers)

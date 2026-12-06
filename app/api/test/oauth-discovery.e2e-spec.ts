@@ -48,6 +48,7 @@ describeDb('OAuth discovery', () => {
     const response = await request(app.getHttpServer())[method]('/mcp/b2b');
     expect(response.status).toBe(401);
     expect(response.headers['www-authenticate']).toBe(`Bearer resource_metadata="${metadataUrl}"`);
+    expect(response.body).toEqual({ error: 'unauthorized' });
   });
 
   it('marks a presented token as invalid', async () => {

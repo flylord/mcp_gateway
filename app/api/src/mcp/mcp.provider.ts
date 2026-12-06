@@ -1,0 +1,17 @@
+import type { Provider } from '@nestjs/common';
+import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
+import type { GatewayConfig } from '../config/load-config.js';
+import { AccessTokenVerifier } from '../oauth/access-tokens.js';
+import { UPSTREAM_GRANTS, type UpstreamGrants } from '../oauth/authorize.js';
+import { McpAccess } from './mcp-access.js';
+import { McpAuthGuard } from './mcp-auth.guard.js';
+
+export const mcpProviders: Provider[] = [
+  {
+    provide: McpAccess,
+    useFactory: (config: GatewayConfig, verifier: AccessTokenVerifier, grants: UpstreamGrants) =>
+      new McpAccess(config.env.issuer, config.upstreams.map((u) => u.name), verifier, grants),
+    inject: [GATEWAY_CONFIG, AccessTokenVerifier, UPSTREAM_GRANTS],
+  },
+  McpAuthGuard,
+];

@@ -5,11 +5,12 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LoginController } from './login/login.controller.js';
 import { loginProviders } from './login/login.provider.js';
+import { McpController } from './mcp/mcp.controller.js';
+import { mcpProviders } from './mcp/mcp.provider.js';
 import { AuthorizeController } from './oauth/authorize.controller.js';
 import { authorizeProviders } from './oauth/authorize.provider.js';
 import { clientMetadataProviders } from './oauth/client-metadata.provider.js';
 import { DiscoveryController } from './oauth/discovery.controller.js';
-import { McpChallengeController } from './oauth/mcp-challenge.controller.js';
 import { TokenController } from './oauth/token.controller.js';
 import { tokenProviders } from './oauth/token.provider.js';
 
@@ -19,8 +20,8 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [DatabaseModule.forRoot(config.env.database)],
-      controllers: [HealthController, AuthorizeController, DiscoveryController, McpChallengeController, LoginController, TokenController],
-      providers: [{ provide: GATEWAY_CONFIG, useValue: config }, ...clientMetadataProviders, ...authorizeProviders, ...loginProviders, ...tokenProviders],
+      controllers: [HealthController, AuthorizeController, DiscoveryController, McpController, LoginController, TokenController],
+      providers: [{ provide: GATEWAY_CONFIG, useValue: config }, ...clientMetadataProviders, ...authorizeProviders, ...loginProviders, ...tokenProviders, ...mcpProviders],
     };
   }
 }
