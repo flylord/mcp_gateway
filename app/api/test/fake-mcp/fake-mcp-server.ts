@@ -6,6 +6,7 @@ export interface FakeMcpOptions {
   sessions: boolean;
   responseMode?: 'json' | 'sse';
   requiredAuthorization?: string;
+  headerDelayMs?: number;
 }
 
 export interface RecordedRequest {
@@ -86,6 +87,7 @@ export async function startFakeMcpServer(initial: FakeMcpOptions): Promise<FakeM
   const sessions = new Set<string>();
   const streams = new Map<string, ServerResponse>();
   const streamWaiters = new Map<string, () => void>();
+  const delays = new Set<NodeJS.Timeout>();
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const raw = await readBody(req);
@@ -102,6 +104,15 @@ export async function startFakeMcpServer(initial: FakeMcpOptions): Promise<FakeM
       }
     }
     requests.push({ method: req.method ?? '', path: req.url ?? '', headers: req.headers, body });
+    if (options.headerDelayMs !== undefined) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          delays.delete(timer);
+          resolve();
+        }, options.headerDelayMs);
+        delays.add(timer);
+      });
+    }
 
     if (req.url !== '/mcp') {
       sendStatus(res, 404, 'Not found');
@@ -211,6 +222,7 @@ export async function startFakeMcpServer(initial: FakeMcpOptions): Promise<FakeM
       return new Promise((resolve) => streamWaiters.set(sessionId, resolve));
     },
     async close(): Promise<void> {
+      for (const timer of delays) clearTimeout(timer);
       for (const stream of streams.values()) {
         stream.end();
       }

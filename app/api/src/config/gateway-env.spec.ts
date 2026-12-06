@@ -29,6 +29,12 @@ describe('loadGatewayEnv', () => {
     expect(() => loadGatewayEnv({ ...valid, PROXY_BODY_LIMIT: 'lots' })).toThrow('PROXY_BODY_LIMIT');
   });
 
+  it('defaults the upstream timeout to 30 seconds and accepts a custom value', () => {
+    expect(loadGatewayEnv(valid).upstreamTimeoutMs).toBe(30000);
+    expect(loadGatewayEnv({ ...valid, UPSTREAM_TIMEOUT_MS: '5000' }).upstreamTimeoutMs).toBe(5000);
+    expect(() => loadGatewayEnv({ ...valid, UPSTREAM_TIMEOUT_MS: '0' })).toThrow('UPSTREAM_TIMEOUT_MS');
+  });
+
   it('names every missing variable', () => {
     expect(() => loadGatewayEnv({})).toThrow('GATEWAY_ISSUER, GATEWAY_ENCRYPTION_KEY, GATEWAY_JWT_SIGNING_KEY');
   });

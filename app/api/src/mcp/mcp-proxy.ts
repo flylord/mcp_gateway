@@ -8,7 +8,7 @@ export interface ProxyTarget {
   authorization: string | undefined;
 }
 
-export type ProxyOutcome = { kind: 'relayed'; status: number } | { kind: 'unreachable' };
+export type ProxyOutcome = { kind: 'relayed'; status: number } | { kind: 'unreachable' } | { kind: 'timeout' } | { kind: 'credential_rejected' };
 
 interface RawBodyRequest extends Request {
   rawBody?: Buffer;
@@ -21,12 +21,19 @@ function requestBody(req: RawBodyRequest): BodyInit | undefined {
   return Readable.toWeb(req) as ReadableStream<Uint8Array>;
 }
 
-/** Streams one MCP request to an upstream and its response back without buffering. */
+/** Streams one MCP request to an upstream and its response back without buffering; the timeout covers only connect and headers. */
 export class McpProxy {
+  constructor(private readonly timeoutMs: number) {}
+
   async forward(target: ProxyTarget, req: Request, res: Response): Promise<ProxyOutcome> {
     const abort = new AbortController();
     const onClose = (): void => abort.abort();
     res.on('close', onClose);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      abort.abort();
+    }, this.timeoutMs);
     let upstream: globalThis.Response;
     try {
       upstream = await fetch(target.url, {
@@ -39,7 +46,14 @@ export class McpProxy {
       } as RequestInit);
     } catch {
       res.off('close', onClose);
-      return { kind: 'unreachable' };
+      return timedOut ? { kind: 'timeout' } : { kind: 'unreachable' };
+    } finally {
+      clearTimeout(timer);
+    }
+    if (upstream.status === 401) {
+      res.off('close', onClose);
+      await upstream.body?.cancel();
+      return { kind: 'credential_rejected' };
     }
     res.writeHead(upstream.status, responseHeaders(upstream.headers));
     res.flushHeaders();

@@ -13,6 +13,8 @@ import { describeDb, testConfig } from './support/test-config.js';
 const issuer = 'https://gw.example.com';
 const accept = 'application/json, text/event-stream';
 const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } };
+const names = ['plain', 'session', 'sse', 'down', 'slow', 'locked'];
+const timeoutMs = 300;
 const call = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'echo', arguments: { text: 'hi' } } };
 
 describeDb('/mcp/<name> proxy', () => {
@@ -21,6 +23,8 @@ describeDb('/mcp/<name> proxy', () => {
   let plain: FakeMcpServer;
   let session: FakeMcpServer;
   let sse: FakeMcpServer;
+  let slow: FakeMcpServer;
+  let locked: FakeMcpServer;
   let base: string;
   let tokenFor: (name: string) => string;
 
@@ -28,7 +32,10 @@ describeDb('/mcp/<name> proxy', () => {
     plain = await startFakeMcpServer({ sessions: false });
     session = await startFakeMcpServer({ sessions: true });
     sse = await startFakeMcpServer({ sessions: false, responseMode: 'sse', requiredAuthorization: 'Bearer upstream-secret' });
-    const config = await testConfig(issuer, ['plain', 'session', 'sse', 'down'], { plain: plain.url, session: session.url, sse: sse.url, down: 'http://127.0.0.1:1/mcp' });
+    slow = await startFakeMcpServer({ sessions: false, headerDelayMs: 5000 });
+    locked = await startFakeMcpServer({ sessions: false, requiredAuthorization: 'Bearer something-else' });
+    const config = await testConfig(issuer, names, { plain: plain.url, session: session.url, sse: sse.url, down: 'http://127.0.0.1:1/mcp', slow: slow.url, locked: locked.url });
+    config.env.upstreamTimeoutMs = timeoutMs;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
       .overrideProvider(UPSTREAM_AUTHORIZATION)
       .useValue({ authorization: async (upstream: { name: string }) => (upstream.name === 'sse' ? { kind: 'ok', authorization: 'Bearer upstream-secret' } : { kind: 'ok', authorization: 'Bearer other' }) })
@@ -38,12 +45,12 @@ describeDb('/mcp/<name> proxy', () => {
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer, upstreams: ['plain', 'session', 'sse', 'down'] });
+    const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer, upstreams: names });
     await admin.createUser('alice');
-    for (const name of ['plain', 'session', 'sse', 'down']) await admin.grant('alice', name);
+    for (const name of names) await admin.grant('alice', name);
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
     const tokens: Record<string, string> = {};
-    for (const name of ['plain', 'session', 'sse', 'down']) {
+    for (const name of names) {
       tokens[name] = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/${name}`, scope: undefined });
     }
     tokenFor = (name) => `Bearer ${tokens[name]}`;
@@ -58,7 +65,7 @@ describeDb('/mcp/<name> proxy', () => {
   afterAll(async () => {
     await db?.query('DELETE FROM users');
     await app?.close();
-    await Promise.all([plain?.close(), session?.close(), sse?.close()]);
+    await Promise.all([plain?.close(), session?.close(), sse?.close(), slow?.close(), locked?.close()]);
   });
 
   it('forwards a stateless JSON request byte for byte and never the gateway token or Origin', async () => {
@@ -115,6 +122,7 @@ describeDb('/mcp/<name> proxy', () => {
     expect(stream.headers.get('content-type')).toContain('text/event-stream');
     await session.waitForStream(sessionId);
     expect(session.requests.at(-1)!.headers['last-event-id']).toBe('4');
+    await new Promise((resolve) => setTimeout(resolve, timeoutMs * 2));
     session.notify(sessionId, { jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
     const reader = stream.body!.getReader();
     const { value } = await reader.read();
@@ -132,6 +140,22 @@ describeDb('/mcp/<name> proxy', () => {
   it('returns 502 without upstream details when the upstream is unreachable', async () => {
     const response = await request(app.getHttpServer()).post('/mcp/down').set('Authorization', tokenFor('down')).set('Accept', accept).send(call);
     expect(response.status).toBe(502);
+    expect(response.text).not.toContain('127.0.0.1');
+  });
+
+  it('returns 504 without upstream details when the upstream sends no headers in time', async () => {
+    const started = Date.now();
+    const response = await request(app.getHttpServer()).post('/mcp/slow').set('Authorization', tokenFor('slow')).set('Accept', accept).send(call);
+    expect(response.status).toBe(504);
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(response.text).not.toContain('127.0.0.1');
+  });
+
+  it('turns an upstream 401 into a 502 credential error instead of a new OAuth challenge', async () => {
+    const response = await request(app.getHttpServer()).post('/mcp/locked').set('Authorization', tokenFor('locked')).set('Accept', accept).send(call);
+    expect(response.status).toBe(502);
+    expect(response.body.error).toBe('upstream_credential_rejected');
+    expect(response.headers['www-authenticate']).toBeUndefined();
     expect(response.text).not.toContain('127.0.0.1');
   });
 });

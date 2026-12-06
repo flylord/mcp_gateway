@@ -7,6 +7,7 @@ export interface GatewayEnv {
   jwtSigningKey: Buffer;
   loginLockMinutes: number;
   proxyBodyLimit: string;
+  upstreamTimeoutMs: number;
   database: DatabaseEnv;
 }
 
@@ -50,6 +51,9 @@ export function loadGatewayEnv(source: Record<string, string | undefined> = proc
   const proxyBodyLimit = source.PROXY_BODY_LIMIT?.trim() || '10mb';
   if (!BODY_LIMIT.test(proxyBodyLimit)) throw new Error(`Invalid PROXY_BODY_LIMIT: "${source.PROXY_BODY_LIMIT}" (expected a size like 10mb)`);
 
+  const upstreamTimeoutMs = Number(source.UPSTREAM_TIMEOUT_MS ?? 30000);
+  if (!Number.isInteger(upstreamTimeoutMs) || upstreamTimeoutMs < 1) throw new Error(`Invalid UPSTREAM_TIMEOUT_MS: "${source.UPSTREAM_TIMEOUT_MS}"`);
+
   return {
     port,
     issuer: parseIssuer(source.GATEWAY_ISSUER!),
@@ -57,6 +61,7 @@ export function loadGatewayEnv(source: Record<string, string | undefined> = proc
     jwtSigningKey: decodeKey('GATEWAY_JWT_SIGNING_KEY', source.GATEWAY_JWT_SIGNING_KEY!, (n) => n >= 32, 'at least 32 bytes'),
     loginLockMinutes,
     proxyBodyLimit,
+    upstreamTimeoutMs,
     database: loadDatabaseEnv(source),
   };
 }

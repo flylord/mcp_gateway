@@ -17,7 +17,11 @@ export const mcpProviders: Provider[] = [
     inject: [GATEWAY_CONFIG, AccessTokenVerifier, UPSTREAM_GRANTS],
   },
   McpAuthGuard,
-  McpProxy,
+  {
+    provide: McpProxy,
+    useFactory: (config: GatewayConfig) => new McpProxy(config.env.upstreamTimeoutMs),
+    inject: [GATEWAY_CONFIG],
+  },
   {
     provide: UPSTREAM_AUTHORIZATION,
     useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey, process.env),
