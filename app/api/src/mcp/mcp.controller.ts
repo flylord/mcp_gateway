@@ -1,4 +1,4 @@
-import { All, BadGatewayException, Controller, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
+import { All, BadGatewayException, Controller, ForbiddenException, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
@@ -19,8 +19,9 @@ export class McpController {
   @All(':name')
   async handle(@Param('name') name: string, @Req() req: McpRequest, @Res() res: Response): Promise<void> {
     const upstream = this.config.upstreams.find((u) => u.name === name)!;
-    const authorization = await this.credentials.authorization(upstream, req.mcpClaims!.userId);
-    const outcome = await this.proxy.forward({ url: upstream.url, authorization }, req, res);
+    const credential = await this.credentials.authorization(upstream, req.mcpClaims!.userId);
+    if (credential.kind === 'missing') throw new ForbiddenException({ error: 'missing_credential', error_description: `No credential is stored for upstream "${name}"` });
+    const outcome = await this.proxy.forward({ url: upstream.url, authorization: credential.authorization }, req, res);
     if (outcome.kind === 'unreachable') throw new BadGatewayException({ error: 'upstream_unavailable', error_description: 'The upstream server is not reachable' });
   }
 }

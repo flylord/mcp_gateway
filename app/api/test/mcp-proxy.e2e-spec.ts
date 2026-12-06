@@ -31,7 +31,7 @@ describeDb('/mcp/<name> proxy', () => {
     const config = await testConfig(issuer, ['plain', 'session', 'sse', 'down'], { plain: plain.url, session: session.url, sse: sse.url, down: 'http://127.0.0.1:1/mcp' });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
       .overrideProvider(UPSTREAM_AUTHORIZATION)
-      .useValue({ authorization: async (upstream: { name: string }) => (upstream.name === 'sse' ? 'Bearer upstream-secret' : undefined) })
+      .useValue({ authorization: async (upstream: { name: string }) => (upstream.name === 'sse' ? { kind: 'ok', authorization: 'Bearer upstream-secret' } : { kind: 'ok', authorization: 'Bearer other' }) })
       .compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     await app.listen(0, '127.0.0.1');
@@ -76,7 +76,7 @@ describeDb('/mcp/<name> proxy', () => {
     expect(response.body).toEqual({ jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'hi' }] } });
     const forwarded = plain.requests[0]!;
     expect(forwarded.body).toEqual(JSON.parse(raw));
-    expect(forwarded.headers.authorization).toBeUndefined();
+    expect(forwarded.headers.authorization).toBe('Bearer other');
     expect(forwarded.headers.origin).toBeUndefined();
     expect(forwarded.headers['mcp-protocol-version']).toBe('2025-06-18');
     expect(forwarded.headers.accept).toBe(accept);

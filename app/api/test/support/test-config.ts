@@ -18,6 +18,7 @@ export async function testConfig(issuer: string, upstreams: string[] = [], urls:
       encryptionKey: randomBytes(32),
       jwtSigningKey: randomBytes(32),
       loginLockMinutes: 15,
+      proxyBodyLimit: '10mb',
       database,
     },
     upstreams: upstreams.map((name): Upstream => ({ name, url: urls[name] ?? 'http://localhost:1/mcp', auth: { type: 'bearer', mode: 'per_user' } }) as Upstream),

@@ -23,6 +23,12 @@ describe('loadGatewayEnv', () => {
     expect(env.database.database).toBe('mcp_gateway');
   });
 
+  it('defaults the proxy body limit to 10mb and accepts a custom size', () => {
+    expect(loadGatewayEnv(valid).proxyBodyLimit).toBe('10mb');
+    expect(loadGatewayEnv({ ...valid, PROXY_BODY_LIMIT: '512kb' }).proxyBodyLimit).toBe('512kb');
+    expect(() => loadGatewayEnv({ ...valid, PROXY_BODY_LIMIT: 'lots' })).toThrow('PROXY_BODY_LIMIT');
+  });
+
   it('names every missing variable', () => {
     expect(() => loadGatewayEnv({})).toThrow('GATEWAY_ISSUER, GATEWAY_ENCRYPTION_KEY, GATEWAY_JWT_SIGNING_KEY');
   });

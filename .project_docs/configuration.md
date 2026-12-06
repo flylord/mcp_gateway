@@ -13,8 +13,9 @@ Validated at startup by `loadConfig()` in `app/api/src/config/load-config.ts`, c
 - `GATEWAY_ENCRYPTION_KEY`: required, base64 of exactly 32 bytes (for per user upstream secrets).
 - `GATEWAY_JWT_SIGNING_KEY`: required, base64 of at least 32 bytes.
 - `LOGIN_LOCK_MINUTES`: optional, default 15, integer of at least 1; how long an account stays locked after 5 failed logins.
+- `PROXY_BODY_LIMIT`: optional, default `10mb`, size like `512kb` or `10mb`; JSON body limit for POST requests, applied by `configureApp()` in `app/api/src/app-setup.ts` (called from `main.ts` and e2e tests).
 - `UPSTREAMS_FILE`: optional path to the upstream list, default `upstreams.yaml` relative to the working directory.
-- Shared upstream secrets: any variable named by an upstream's `secret_env`.
+- Shared upstream secrets: any variable named by an upstream's `secret_env`; read from `process.env` on every request. For `basic` the value is `user:password`.
 
 ## Upstreams (`upstreams.yaml`)
 

@@ -6,11 +6,13 @@ export interface GatewayEnv {
   encryptionKey: Buffer;
   jwtSigningKey: Buffer;
   loginLockMinutes: number;
+  proxyBodyLimit: string;
   database: DatabaseEnv;
 }
 
 const REQUIRED = ['GATEWAY_ISSUER', 'GATEWAY_ENCRYPTION_KEY', 'GATEWAY_JWT_SIGNING_KEY'] as const;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const BODY_LIMIT = /^\d+(b|kb|mb)$/i;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function decodeKey(name: string, value: string, check: (bytes: number) => boolean, rule: string): Buffer {
@@ -45,12 +47,16 @@ export function loadGatewayEnv(source: Record<string, string | undefined> = proc
   const loginLockMinutes = Number(source.LOGIN_LOCK_MINUTES ?? 15);
   if (!Number.isInteger(loginLockMinutes) || loginLockMinutes < 1) throw new Error(`Invalid LOGIN_LOCK_MINUTES: "${source.LOGIN_LOCK_MINUTES}"`);
 
+  const proxyBodyLimit = source.PROXY_BODY_LIMIT?.trim() || '10mb';
+  if (!BODY_LIMIT.test(proxyBodyLimit)) throw new Error(`Invalid PROXY_BODY_LIMIT: "${source.PROXY_BODY_LIMIT}" (expected a size like 10mb)`);
+
   return {
     port,
     issuer: parseIssuer(source.GATEWAY_ISSUER!),
     encryptionKey: decodeKey('GATEWAY_ENCRYPTION_KEY', source.GATEWAY_ENCRYPTION_KEY!, (n) => n === 32, 'exactly 32 bytes'),
     jwtSigningKey: decodeKey('GATEWAY_JWT_SIGNING_KEY', source.GATEWAY_JWT_SIGNING_KEY!, (n) => n >= 32, 'at least 32 bytes'),
     loginLockMinutes,
+    proxyBodyLimit,
     database: loadDatabaseEnv(source),
   };
 }
