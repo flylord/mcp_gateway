@@ -2,11 +2,13 @@ import { parse } from 'yaml';
 
 export type UpstreamAuthType = 'bearer' | 'basic';
 export type UpstreamAuthMode = 'shared' | 'per_user';
+export type UpstreamType = 'mcp' | 'rest';
 
 export type UpstreamAuth = { type: UpstreamAuthType; mode: 'shared'; secretEnv: string } | { type: UpstreamAuthType; mode: 'per_user' };
 
 export interface Upstream {
   name: string;
+  type: UpstreamType;
   url: string;
   auth: UpstreamAuth;
 }
@@ -51,7 +53,8 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
       problems.push(`${at} must be a mapping`);
       return;
     }
-    const { name, url, auth } = entry;
+    const { name, url, auth, type: kind = 'mcp' } = entry;
+    if (kind !== 'mcp' && kind !== 'rest') problems.push(`${at}.type must be mcp or rest`);
     if (typeof name !== 'string' || !NAME_PATTERN.test(name)) {
       problems.push(`${at}.name must match ${NAME_PATTERN.source}`);
     } else if (seen.has(name)) {
@@ -79,7 +82,7 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
     if (problems.length === 0) {
       const authOut: UpstreamAuth =
         mode === 'shared' ? { type: type as UpstreamAuthType, mode, secretEnv: secretEnv as string } : { type: type as UpstreamAuthType, mode: 'per_user' };
-      result.push({ name: name as string, url: url as string, auth: authOut });
+      result.push({ name: name as string, type: kind as UpstreamType, url: url as string, auth: authOut });
     }
   });
 

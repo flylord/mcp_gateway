@@ -22,3 +22,11 @@ upstreams:
     auth:
       type: basic
       mode: per_user
+  # type rest: the gateway serves MCP itself and calls the REST API at url; type defaults to mcp.
+  # - name: some-api
+  #   type: rest
+  #   url: https://api.example.com/v1
+  #   auth:
+  #     type: bearer
+  #     mode: shared
+  #     secret_env: SOME_API_TOKEN

@@ -14,8 +14,8 @@ upstreams:
     auth: { type: basic, mode: per_user }
 `;
     expect(parseUpstreams(yaml, env)).toEqual([
-      { name: 'b2b', url: 'http://localhost:3001/mcp', auth: { type: 'bearer', mode: 'shared', secretEnv: 'B2B_TOKEN' } },
-      { name: 'djia-builder', url: 'https://example.com/wp-json/mcp', auth: { type: 'basic', mode: 'per_user' } },
+      { name: 'b2b', type: 'mcp', url: 'http://localhost:3001/mcp', auth: { type: 'bearer', mode: 'shared', secretEnv: 'B2B_TOKEN' } },
+      { name: 'djia-builder', type: 'mcp', url: 'https://example.com/wp-json/mcp', auth: { type: 'basic', mode: 'per_user' } },
     ]);
   });
 
@@ -55,6 +55,14 @@ upstreams:
   it('forbids secret_env for per user mode', () => {
     expect(() => parseUpstreams('upstreams:\n  - { name: a, url: "https://a.test/mcp", auth: { type: bearer, mode: per_user, secret_env: B2B_TOKEN } }', env)).toThrow(
       'secret_env is only allowed with mode shared',
+    );
+  });
+
+  it('accepts type rest and rejects unknown types', () => {
+    const rest = parseUpstreams('upstreams:\n  - { name: a, type: rest, url: "https://a.test/api", auth: { type: bearer, mode: per_user } }', env);
+    expect(rest[0]!.type).toBe('rest');
+    expect(() => parseUpstreams('upstreams:\n  - { name: a, type: grpc, url: "https://a.test/api", auth: { type: bearer, mode: per_user } }', env)).toThrow(
+      'upstreams[0].type must be mcp or rest',
     );
   });
 });

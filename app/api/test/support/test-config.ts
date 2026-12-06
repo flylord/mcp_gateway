@@ -22,6 +22,6 @@ export async function testConfig(issuer: string, upstreams: string[] = [], urls:
       upstreamTimeoutMs: 30000,
       database,
     },
-    upstreams: upstreams.map((name): Upstream => ({ name, url: urls[name] ?? 'http://localhost:1/mcp', auth: { type: 'bearer', mode: 'per_user' } }) as Upstream),
+    upstreams: upstreams.map((name): Upstream => ({ name, type: 'mcp', url: urls[name] ?? 'http://localhost:1/mcp', auth: { type: 'bearer', mode: 'per_user' } }) as Upstream),
   };
 }

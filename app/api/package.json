@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@mcp-gateway/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@nestjs/common": "12.5.0",
     "@nestjs/core": "12.5.0",
     "@nestjs/platform-express": "12.5.0",

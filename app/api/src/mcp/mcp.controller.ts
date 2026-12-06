@@ -5,12 +5,13 @@ import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
 import { McpAuthGuard, type McpRequest } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
+import { RestMcpServer } from '../rest/rest-mcp-server.js';
 import { missingCredentialReply } from './missing-credential.js';
 import { ToolCallRateLimiter } from './rate-limiter.js';
 import { toolCalls } from './tool-calls.js';
 import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from './upstream-authorization.js';
 
-/** Entry for /mcp/<name>: guarded passthrough to the named upstream. */
+/** Entry for /mcp/<name>: guarded passthrough to the named upstream, or the gateway's own MCP server for rest upstreams. */
 @Controller('mcp')
 @UseGuards(McpAuthGuard)
 export class McpController {
@@ -18,6 +19,7 @@ export class McpController {
     @Inject(GATEWAY_CONFIG) private readonly config: GatewayConfig,
     @Inject(UPSTREAM_AUTHORIZATION) private readonly credentials: UpstreamAuthorization,
     private readonly proxy: McpProxy,
+    private readonly restServer: RestMcpServer,
     private readonly rateLimiter: ToolCallRateLimiter,
     private readonly audit: AuditLog,
   ) {}
@@ -44,6 +46,11 @@ export class McpController {
       if (reply.status === 405) res.setHeader('Allow', 'POST');
       if (reply.body === undefined) res.status(reply.status).end();
       else res.status(reply.status).json(reply.body);
+      return;
+    }
+    if (upstream.type === 'rest') {
+      const served = await this.restServer.handle(upstream, credential.authorization, req, res);
+      log(served.status < 400 ? 'ok' : `http_${served.status}`);
       return;
     }
     const outcome = await this.proxy.forward({ url: upstream.url, authorization: credential.authorization }, req, res);

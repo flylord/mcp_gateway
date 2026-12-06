@@ -24,7 +24,8 @@ Gitignored at repo root; template `app/api/upstreams.example.yaml`. Parsed by `p
 
 - Top level key `upstreams`: non empty list.
 - `name`: matches `^[a-z0-9][a-z0-9_-]{0,63}$`, unique.
-- `url`: http or https URL.
+- `type`: optional, `mcp` (default, proxied) or `rest` (gateway serves MCP itself, see [modules/rest-mcp.md](modules/rest-mcp.md)).
+- `url`: http or https URL; for `rest` the base URL of the REST API.
 - `auth.type`: `bearer` or `basic`.
 - `auth.mode`: `shared` or `per_user`.
 - `auth.secret_env`: required with `shared` (an uppercase env variable name that must be set), forbidden with `per_user`.

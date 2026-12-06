@@ -8,6 +8,8 @@ import { AuditLog } from './audit-log.js';
 import { McpAccess } from './mcp-access.js';
 import { McpAuthGuard } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
+import { RestMcpServer } from '../rest/rest-mcp-server.js';
+import { REST_TOOL_SOURCES, RestToolRegistry, type RestToolSource } from '../rest/rest-tools.js';
 import { ToolCallRateLimiter } from './rate-limiter.js';
 import { DbUpstreamAuthorization, UPSTREAM_AUTHORIZATION } from './upstream-authorization.js';
 
@@ -31,4 +33,11 @@ export const mcpProviders: Provider[] = [
     useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey, process.env),
     inject: [DataSource, GATEWAY_CONFIG],
   },
+  { provide: REST_TOOL_SOURCES, useValue: [] },
+  {
+    provide: RestToolRegistry,
+    useFactory: (config: GatewayConfig, sources: RestToolSource[]) => new RestToolRegistry(config.upstreams, sources),
+    inject: [GATEWAY_CONFIG, REST_TOOL_SOURCES],
+  },
+  { provide: RestMcpServer, useFactory: (registry: RestToolRegistry) => new RestMcpServer(registry), inject: [RestToolRegistry] },
 ];

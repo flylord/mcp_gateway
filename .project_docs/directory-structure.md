@@ -9,6 +9,7 @@
 - `app/api/src/tokens/`: My tokens page, web sessions, per user credential writes
 - `app/api/src/oauth/`: discovery, CIMD, authorize, grants, authorization codes, token endpoint, JWT, refresh tokens
 - `app/api/test/support/`: `testConfig()` and `describeDb` for e2e specs
+- `app/api/src/rest/`: tool registry and MCP server for `type: rest` upstreams
 - `app/api/src/crypto/`: AES-256-GCM secret box
 - `app/api/src/cli/`: admin CLI
 - `app/api/src/database/`: data source, migrations, migration runner
