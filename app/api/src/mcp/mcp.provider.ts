@@ -7,6 +7,7 @@ import { UPSTREAM_GRANTS, type UpstreamGrants } from '../oauth/authorize.js';
 import { McpAccess } from './mcp-access.js';
 import { McpAuthGuard } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
+import { ToolCallRateLimiter } from './rate-limiter.js';
 import { DbUpstreamAuthorization, UPSTREAM_AUTHORIZATION } from './upstream-authorization.js';
 
 export const mcpProviders: Provider[] = [
@@ -22,6 +23,7 @@ export const mcpProviders: Provider[] = [
     useFactory: (config: GatewayConfig) => new McpProxy(config.env.upstreamTimeoutMs),
     inject: [GATEWAY_CONFIG],
   },
+  { provide: ToolCallRateLimiter, useFactory: () => new ToolCallRateLimiter(60, 60_000) },
   {
     provide: UPSTREAM_AUTHORIZATION,
     useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey, process.env),

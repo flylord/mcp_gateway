@@ -1,12 +1,14 @@
 # MCP proxy
 
 ## Responsibility
-Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams.yaml`, after `McpAuthGuard` (see [mcp-access.md](mcp-access.md)). Does not parse, filter or log MCP content.
+Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams.yaml`, after `McpAuthGuard` (see [mcp-access.md](mcp-access.md)). Does not filter or log MCP content; it reads only the JSON RPC method and tool name of POST bodies to count tool calls.
 
 ## Entry points and key files
 - `app/api/src/mcp/mcp.controller.ts`: `McpController.handle`, looks up the upstream, asks `UPSTREAM_AUTHORIZATION` for the credential, calls `McpProxy.forward`
 - `app/api/src/mcp/mcp-proxy.ts`: `McpProxy.forward(target, req, res)`, returns `relayed` (with status), `unreachable`, `timeout` or `credential_rejected`
 - `app/api/src/mcp/proxy-headers.ts`: `requestHeaders()`, `responseHeaders()`
+- `app/api/src/mcp/tool-calls.ts`: `toolCalls(rawBody)`, lists the `tools/call` messages of a single or batch body as `{ tool }` (name only, never arguments); invalid JSON gives `[]`. Meant to be reused by the audit log.
+- `app/api/src/mcp/rate-limiter.ts`: `ToolCallRateLimiter.take(userId, count)`, in memory sliding window per user, registered in `mcp.provider.ts` with 60 calls per 60000 ms
 - `app/api/src/mcp/upstream-authorization.ts`: `UpstreamAuthorization` interface, `UPSTREAM_AUTHORIZATION` token and `DbUpstreamAuthorization` (registered in `mcp.provider.ts`)
 
 ## Behavior
@@ -18,6 +20,12 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 6. No response headers within `UPSTREAM_TIMEOUT_MS` (default 30000): the request is aborted and the client gets 504 `{"error":"upstream_timeout"}`. The timer is cleared once headers arrive, so long lived SSE streams are never cut.
 7. Upstream 401 is not relayed (it would start a new OAuth flow in ChatGPT): the body is discarded and the client gets 502 `{"error":"upstream_credential_rejected"}`, without `WWW-Authenticate`. Other upstream statuses (404, 405, ...) pass through unchanged.
 
+## Rate limit
+- After the guard and before the credential lookup, `McpController.handle` counts `toolCalls(req.rawBody)` for POST and calls `take()`. Other methods, `tools/list`, notifications and GET or DELETE count as zero.
+- A batch counts every `tools/call` in it and is accepted or rejected whole; a rejected request is not counted.
+- Over the limit: 429 `{"error":"rate_limited"}` with `Retry-After` in seconds, and the upstream is not called.
+- State lives in process memory: one pm2 instance, reset on restart.
+
 ## Credential injection
 - `shared`: the secret is the env variable named by `auth.secret_env`.
 - `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `open()` from `app/api/src/crypto/secret-box.ts`. `key_version` is not read yet. Rows are written by a later task (user credential page).
@@ -26,9 +34,11 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 
 ## Constraints
 - POST body limit is `PROXY_BODY_LIMIT` (default 10mb), set by `configureApp()` in `app/api/src/app-setup.ts`.
-- No rate limit or audit yet.
+- No audit log yet.
 
 ## Tests and verification
 - `app/api/src/mcp/proxy-headers.spec.ts` (unit)
 - `app/api/test/mcp-proxy.e2e-spec.ts` (database, fake MCP server): stateless JSON, SSE reply with upstream credential, session id both ways, GET stream with `Last-Event-ID` kept open past the timeout, DELETE, unreachable upstream, header timeout 504, upstream 401 mapped to 502
 - `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer and basic headers received upstream, missing credential 403, body over 100kb
+- `app/api/src/mcp/tool-calls.spec.ts`, `app/api/src/mcp/rate-limiter.spec.ts` (unit)
+- `app/api/test/mcp-rate-limit.e2e-spec.ts` (database, fake MCP server): 60 calls including a batch pass, `tools/list` not counted, the 61st gets 429 without reaching the upstream, other users unaffected

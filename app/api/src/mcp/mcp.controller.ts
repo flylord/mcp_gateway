@@ -1,9 +1,11 @@
-import { All, BadGatewayException, Controller, ForbiddenException, GatewayTimeoutException, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
+import { All, BadGatewayException, Controller, ForbiddenException, GatewayTimeoutException, HttpException, HttpStatus, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
 import { McpAuthGuard, type McpRequest } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
+import { ToolCallRateLimiter } from './rate-limiter.js';
+import { toolCalls } from './tool-calls.js';
 import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from './upstream-authorization.js';
 
 /** Entry for /mcp/<name>: guarded passthrough to the named upstream. */
@@ -14,11 +16,18 @@ export class McpController {
     @Inject(GATEWAY_CONFIG) private readonly config: GatewayConfig,
     @Inject(UPSTREAM_AUTHORIZATION) private readonly credentials: UpstreamAuthorization,
     private readonly proxy: McpProxy,
+    private readonly rateLimiter: ToolCallRateLimiter,
   ) {}
 
   @All(':name')
   async handle(@Param('name') name: string, @Req() req: McpRequest, @Res() res: Response): Promise<void> {
     const upstream = this.config.upstreams.find((u) => u.name === name)!;
+    const calls = req.method === 'POST' ? toolCalls((req as McpRequest & { rawBody?: Buffer }).rawBody) : [];
+    const decision = this.rateLimiter.take(req.mcpClaims!.userId, calls.length);
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      throw new HttpException({ error: 'rate_limited', error_description: 'Too many tool calls, try again later' }, HttpStatus.TOO_MANY_REQUESTS);
+    }
     const credential = await this.credentials.authorization(upstream, req.mcpClaims!.userId);
     if (credential.kind === 'missing') throw new ForbiddenException({ error: 'missing_credential', error_description: `No credential is stored for upstream "${name}"` });
     const outcome = await this.proxy.forward({ url: upstream.url, authorization: credential.authorization }, req, res);
