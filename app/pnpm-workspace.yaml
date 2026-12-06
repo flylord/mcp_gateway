@@ -1,0 +1,10 @@
+packages:
+  - api
+  - packages/*
+
+minimumReleaseAge: 1440
+strictDepBuilds: true
+blockExoticSubdeps: true
+allowBuilds:
+  '@swc/core': false
+  '@parcel/watcher': false
