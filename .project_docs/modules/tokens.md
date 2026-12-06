@@ -7,7 +7,7 @@ Web page where a signed in user enters, replaces and deletes personal upstream c
 - `app/api/src/tokens/tokens.controller.ts`: `GET /tokens`, `POST /tokens/logout`, `POST /tokens/:name`
 - `app/api/src/tokens/tokens-page.ts`: `tokensPage()` HTML, reuses `layout()` from `login/login-page.ts`
 - `app/api/src/tokens/web-sessions.ts`: `WebSessions` (in memory, 8 hour absolute TTL), `sessionCookie()`, cookie `gw_session`
-- `app/api/src/tokens/user-credentials.ts`: `UserCredentials` (`grantedUpstreams`, `statuses`, `save`, `delete`, `isActiveUser`), `CREDENTIAL_KEY_VERSION` (1)
+- `app/api/src/tokens/user-credentials.ts`: `UserCredentials` (`grantedUpstreams`, `statuses`, `save`, `delete`, `isActiveUser`), writes with `sealCredential()`
 - Providers registered in `app/api/src/login/login.provider.ts`
 
 ## Session
@@ -21,14 +21,14 @@ Web page where a signed in user enters, replaces and deletes personal upstream c
 1. `GET /tokens` lists upstreams from `upstreams.yaml` with `auth.mode: per_user` that the user is granted in `user_upstreams`. Each shows `Not set` or `Saved, last changed <UTC time>`, a form to save or replace, and a delete button when saved.
 2. `bearer` upstreams have one `token` field; `basic` upstreams have `basic_user` and `basic_password`, stored as `user:password` (a colon in the user gives 400).
 3. `POST /tokens/:name` with `action=save` or `action=delete`. An upstream not offered to the user (not granted, shared, unknown) gives 404. Empty input gives 400 with the page re-rendered. Success redirects 303 to `/tokens`.
-4. Storage: `seal()` from `app/api/src/crypto/secret-box.ts` with `GATEWAY_ENCRYPTION_KEY`, upsert into `user_credentials` with `key_version` 1. Read by `DbUpstreamAuthorization` ([mcp-proxy.md](mcp-proxy.md)).
+4. Storage: `sealCredential()` from `app/api/src/crypto/credential-box.ts` (AES-256-GCM with `GATEWAY_ENCRYPTION_KEY`, AAD is user id plus upstream name), upsert into `user_credentials` with `key_version` `CREDENTIAL_KEY_VERSION` (1). Read by `DbUpstreamAuthorization` ([mcp-proxy.md](mcp-proxy.md)).
 
 ## Headers
 Same as the login page, with CSP `form-action 'self'` added.
 
 ## Known limits
 - Sessions are in memory and lost on restart.
-- No AAD binding of the ciphertext to the upstream yet; the missing credential error does not link here yet.
+- The missing credential error does not link here yet.
 
 ## Tests
 `app/api/test/tokens.e2e-spec.ts`.

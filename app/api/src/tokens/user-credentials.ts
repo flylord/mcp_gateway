@@ -1,7 +1,5 @@
 import type { DataSource } from 'typeorm';
-import { seal } from '../crypto/secret-box.js';
-
-export const CREDENTIAL_KEY_VERSION = 1;
+import { CREDENTIAL_KEY_VERSION, sealCredential } from '../crypto/credential-box.js';
 
 export interface CredentialStatus {
   upstream: string;
@@ -31,7 +29,7 @@ export class UserCredentials {
   }
 
   async save(userId: number, upstream: string, secret: string): Promise<void> {
-    const box = seal(this.encryptionKey, Buffer.from(secret, 'utf8'));
+    const box = sealCredential(this.encryptionKey, userId, upstream, secret);
     await this.db.query(
       'INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE credential = VALUES(credential), key_version = VALUES(key_version), updated_at = CURRENT_TIMESTAMP(3)',
       [userId, upstream, box, CREDENTIAL_KEY_VERSION],

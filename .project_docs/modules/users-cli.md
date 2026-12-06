@@ -9,7 +9,7 @@ Admin management of gateway users, their upstream grants and their OAuth tokens.
 - `app/api/src/cli/user-admin.ts`: `UserAdmin` class, raw SQL on `users`, `user_upstreams`, `refresh_tokens`, `auth_codes`.
 - `app/api/src/auth/password.ts`: argon2id via `@node-rs/argon2` (memory 19456 KiB, time 2, parallelism 1), `generatePassword()` (18 random bytes, base64url).
 - `app/api/src/auth/totp.ts`: base32, `generateTotpSecret()` (20 bytes), `totpCode()` (RFC 6238, SHA1, 30 s, 6 digits), `totpUri()` (label and issuer are the `GATEWAY_ISSUER` host).
-- `app/api/src/crypto/secret-box.ts`: `seal()`/`open()`, AES-256-GCM with `GATEWAY_ENCRYPTION_KEY`; layout iv (12) + tag (16) + ciphertext.
+- `app/api/src/crypto/secret-box.ts`: `seal()`/`open()`, AES-256-GCM with `GATEWAY_ENCRYPTION_KEY`; layout iv (12) + tag (16) + ciphertext; optional AAD argument.
 
 ## Commands
 Run in `app/api` as `pnpm <command>` (each builds first, then runs `dist/cli/main.js`):

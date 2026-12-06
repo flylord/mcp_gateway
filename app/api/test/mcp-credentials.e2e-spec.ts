@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app-setup.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
 import type { Upstream } from '../src/config/upstreams.js';
-import { seal } from '../src/crypto/secret-box.js';
+import { sealCredential } from '../src/crypto/credential-box.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
 import { describeDb, testConfig } from './support/test-config.js';
@@ -48,7 +48,7 @@ describeDb('upstream credential injection', () => {
     for (const name of names) await admin.grant('alice', name);
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
     const store = (upstream: string, secret: string) =>
-      db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, upstream, seal(config.env.encryptionKey, Buffer.from(secret))]);
+      db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, upstream, sealCredential(config.env.encryptionKey, userId, upstream, secret)]);
     await store('user_bearer', 'alice-token');
     await store('user_basic', 'alice:app pass word');
     for (const name of names) {
@@ -83,6 +83,20 @@ describeDb('upstream credential injection', () => {
     expect(response.status).toBe(403);
     expect(response.body.error).toBe('missing_credential');
     expect(servers.user_missing!.requests).toHaveLength(0);
+  });
+
+  it('treats a credential moved to another upstream as missing', async () => {
+    await db.query(
+      "INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) SELECT user_id, 'user_missing', credential, key_version FROM user_credentials WHERE upstream_name = 'user_bearer'",
+    );
+    try {
+      const response = await post('user_missing');
+      expect(response.status).toBe(403);
+      expect(response.body.error).toBe('missing_credential');
+      expect(servers.user_missing!.requests).toHaveLength(0);
+    } finally {
+      await db.query("DELETE FROM user_credentials WHERE upstream_name = 'user_missing'");
+    }
   });
 
   it('passes a request body larger than 100kb', async () => {

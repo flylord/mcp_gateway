@@ -17,3 +17,14 @@ describe('secret box', () => {
     expect(() => open(key, box)).toThrow();
   });
 });
+
+describe('secret box with associated data', () => {
+  const key = randomBytes(32);
+
+  it('opens only with the same associated data', () => {
+    const box = seal(key, Buffer.from('secret'), Buffer.from('a'));
+    expect(open(key, box, Buffer.from('a')).toString()).toBe('secret');
+    expect(() => open(key, box, Buffer.from('b'))).toThrow();
+    expect(() => open(key, box)).toThrow();
+  });
+});

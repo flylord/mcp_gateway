@@ -1,6 +1,7 @@
+import { Logger } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import type { Upstream } from '../config/upstreams.js';
-import { open } from '../crypto/secret-box.js';
+import { openCredential, type StoredCredential } from '../crypto/credential-box.js';
 
 export const UPSTREAM_AUTHORIZATION = Symbol('UPSTREAM_AUTHORIZATION');
 
@@ -21,6 +22,7 @@ export class DbUpstreamAuthorization implements UpstreamAuthorization {
     private readonly db: DataSource,
     private readonly encryptionKey: Buffer,
     private readonly env: Record<string, string | undefined>,
+    private readonly logger: Pick<Logger, 'warn'> = new Logger(DbUpstreamAuthorization.name),
   ) {}
 
   async authorization(upstream: Upstream, userId: number): Promise<UpstreamCredential> {
@@ -29,8 +31,14 @@ export class DbUpstreamAuthorization implements UpstreamAuthorization {
     if (auth.mode === 'shared') {
       secret = this.env[auth.secretEnv]?.trim();
     } else {
-      const rows: { credential: Buffer }[] = await this.db.query('SELECT credential FROM user_credentials WHERE user_id = ? AND upstream_name = ?', [userId, upstream.name]);
-      if (rows[0]) secret = open(this.encryptionKey, rows[0].credential).toString('utf8');
+      const rows: StoredCredential[] = await this.db.query('SELECT credential, key_version FROM user_credentials WHERE user_id = ? AND upstream_name = ?', [userId, upstream.name]);
+      if (rows[0]) {
+        try {
+          secret = openCredential(this.encryptionKey, userId, upstream.name, rows[0]);
+        } catch (error) {
+          this.logger.warn(`Unreadable credential for user ${userId} on ${upstream.name}: ${(error as Error).message}`);
+        }
+      }
     }
     return secret ? { kind: 'ok', authorization: header(auth.type, secret) } : { kind: 'missing' };
   }

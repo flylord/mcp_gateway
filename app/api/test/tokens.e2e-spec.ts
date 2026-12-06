@@ -6,7 +6,7 @@ import { base32Decode, totpCode } from '../src/auth/totp.js';
 import { AppModule } from '../src/app.module.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
 import type { GatewayConfig } from '../src/config/load-config.js';
-import { open } from '../src/crypto/secret-box.js';
+import { openCredential } from '../src/crypto/credential-box.js';
 import { describeDb, testConfig } from './support/test-config.js';
 
 const issuer = 'http://localhost:3010';
@@ -70,7 +70,7 @@ describeDb('my tokens page', () => {
   }
 
   async function stored(username: string) {
-    return db.query('SELECT c.upstream_name, c.credential, c.key_version FROM user_credentials c JOIN users u ON u.id = c.user_id WHERE u.username = ? ORDER BY c.upstream_name', [username]);
+    return db.query('SELECT c.user_id, c.upstream_name, c.credential, c.key_version FROM user_credentials c JOIN users u ON u.id = c.user_id WHERE u.username = ? ORDER BY c.upstream_name', [username]);
   }
 
   it('redirects to the login page without a session', async () => {
@@ -101,7 +101,7 @@ describeDb('my tokens page', () => {
     let rows = await stored('alice');
     expect(rows).toHaveLength(1);
     expect(rows[0].credential.includes(Buffer.from('secret-one'))).toBe(false);
-    expect(open(config.env.encryptionKey, rows[0].credential).toString()).toBe('secret-one');
+    expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('secret-one');
     expect(rows[0].key_version).toBe(1);
 
     const page = await agent.get('/tokens');
@@ -110,7 +110,7 @@ describeDb('my tokens page', () => {
 
     await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'secret-two' });
     rows = await stored('alice');
-    expect(open(config.env.encryptionKey, rows[0].credential).toString()).toBe('secret-two');
+    expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('secret-two');
 
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'delete' })).status).toBe(303);
     expect(await stored('alice')).toHaveLength(0);
@@ -123,7 +123,7 @@ describeDb('my tokens page', () => {
     const ok = await agent.post('/tokens/djia').type('form').send({ csrf, action: 'save', basic_user: 'wpuser', basic_password: 'app pass word' });
     expect(ok.status).toBe(303);
     const rows = await stored('alice');
-    expect(open(config.env.encryptionKey, rows[0].credential).toString()).toBe('wpuser:app pass word');
+    expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('wpuser:app pass word');
   });
 
   it('rejects an empty token, a forged CSRF token, and upstreams not offered to the user', async () => {

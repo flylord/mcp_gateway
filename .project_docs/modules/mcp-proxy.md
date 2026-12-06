@@ -33,7 +33,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 
 ## Credential injection
 - `shared`: the secret is the env variable named by `auth.secret_env`.
-- `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `open()` from `app/api/src/crypto/secret-box.ts`. `key_version` is not read yet. Rows are written by the My tokens page, see [tokens.md](tokens.md).
+- `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `openCredential()` from `app/api/src/crypto/credential-box.ts`, which requires `key_version` to equal `CREDENTIAL_KEY_VERSION` and the AAD (user id, upstream name) to match. A row that fails to decrypt (moved to another user or upstream, tampered, unknown key version) is logged as a warning and treated as missing. Rows are written by the My tokens page, see [tokens.md](tokens.md).
 - `bearer` sends `Bearer <secret>`; `basic` sends `Basic base64(<secret>)`, the secret being `user:password`.
 - No secret found: `{ kind: 'missing' }`, and the controller answers 403 `{"error":"missing_credential"}` without calling the upstream. A later task turns this into a tool error with a link.
 
