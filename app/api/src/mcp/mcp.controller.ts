@@ -1,10 +1,11 @@
-import { All, BadGatewayException, Controller, ForbiddenException, GatewayTimeoutException, HttpException, HttpStatus, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
+import { All, BadGatewayException, Controller, GatewayTimeoutException, HttpException, HttpStatus, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuditLog } from './audit-log.js';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
 import { McpAuthGuard, type McpRequest } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
+import { missingCredentialReply } from './missing-credential.js';
 import { ToolCallRateLimiter } from './rate-limiter.js';
 import { toolCalls } from './tool-calls.js';
 import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from './upstream-authorization.js';
@@ -39,7 +40,11 @@ export class McpController {
     const credential = await this.credentials.authorization(upstream, userId);
     if (credential.kind === 'missing') {
       log('missing_credential');
-      throw new ForbiddenException({ error: 'missing_credential', error_description: `No credential is stored for upstream "${name}"` });
+      const reply = missingCredentialReply(req.method, (req as McpRequest & { rawBody?: Buffer }).rawBody, name, `${this.config.env.issuer}/tokens`);
+      if (reply.status === 405) res.setHeader('Allow', 'POST');
+      if (reply.body === undefined) res.status(reply.status).end();
+      else res.status(reply.status).json(reply.body);
+      return;
     }
     const outcome = await this.proxy.forward({ url: upstream.url, authorization: credential.authorization }, req, res);
     switch (outcome.kind) {

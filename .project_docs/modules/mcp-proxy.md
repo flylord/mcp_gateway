@@ -35,7 +35,10 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 - `shared`: the secret is the env variable named by `auth.secret_env`.
 - `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `openCredential()` from `app/api/src/crypto/credential-box.ts`, which requires `key_version` to equal `CREDENTIAL_KEY_VERSION` and the AAD (user id, upstream name) to match. A row that fails to decrypt (moved to another user or upstream, tampered, unknown key version) is logged as a warning and treated as missing. Rows are written by the My tokens page, see [tokens.md](tokens.md).
 - `bearer` sends `Bearer <secret>`; `basic` sends `Basic base64(<secret>)`, the secret being `user:password`.
-- No secret found: `{ kind: 'missing' }`, and the controller answers 403 `{"error":"missing_credential"}` without calling the upstream. A later task turns this into a tool error with a link.
+- No secret found: `{ kind: 'missing' }`. The upstream is never called; `missingCredentialReply()` in `app/api/src/mcp/missing-credential.ts` answers locally so the connector can still be added before a token exists. The link is `<GATEWAY_ISSUER>/tokens`.
+  - POST with JSON RPC messages (single or batch), 200 `application/json`: `initialize` gets a result echoing the client `protocolVersion` (default `2025-06-18`), `capabilities.tools`, `serverInfo.name` = upstream name, and `instructions` with the link; no `Mcp-Session-Id` is issued. `tools/list` gets `{ tools: [] }`. `tools/call` gets a result with `isError: true` and one text item containing the link. `ping` gets `{}`. Any other method gets JSON RPC error `-32001` with the link. Notifications get no entry; notifications only gives 202.
+  - GET and DELETE: 405 with `Allow: POST`. A POST body that is not JSON RPC: 403 `{"error":"missing_credential"}` with the link in `error_description`.
+  - The audit status stays `missing_credential`. After saving a token, the user has to refresh the connector in ChatGPT to see the upstream tools.
 
 ## Constraints
 - POST body limit is `PROXY_BODY_LIMIT` (default 10mb), set by `configureApp()` in `app/api/src/app-setup.ts`.
@@ -44,7 +47,8 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 ## Tests and verification
 - `app/api/src/mcp/proxy-headers.spec.ts` (unit)
 - `app/api/test/mcp-proxy.e2e-spec.ts` (database, fake MCP server): stateless JSON, SSE reply with upstream credential, session id both ways, GET stream with `Last-Event-ID` kept open past the timeout, DELETE, unreachable upstream, header timeout 504, upstream 401 mapped to 502
-- `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer and basic headers received upstream, missing credential 403, body over 100kb
+- `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer and basic headers received upstream, missing credential answered locally (tools/call isError with link, initialize, empty tools/list, GET 405), body over 100kb
+- `app/api/src/mcp/missing-credential.spec.ts` (unit): replies per method, batch, notifications, GET, DELETE, invalid body
 - `app/api/src/mcp/tool-calls.spec.ts`, `app/api/src/mcp/rate-limiter.spec.ts` (unit)
 - `app/api/src/mcp/audit-log.spec.ts` (unit), `app/api/test/mcp-audit.e2e-spec.ts` (database): rows hold only the audit columns and no argument, response or token text; statuses for missing credential, unreachable upstream and rate limit; a missing table still returns 200
 - `app/api/test/mcp-rate-limit.e2e-spec.ts` (database, fake MCP server): 60 calls including a batch pass, `tools/list` not counted, the 61st gets 429 without reaching the upstream, other users unaffected

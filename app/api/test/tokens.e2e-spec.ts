@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
 import type { GatewayConfig } from '../src/config/load-config.js';
 import { openCredential } from '../src/crypto/credential-box.js';
+import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
 import { describeDb, testConfig } from './support/test-config.js';
 
 const issuer = 'http://localhost:3010';
@@ -23,9 +24,11 @@ describeDb('my tokens page', () => {
   let db: DataSource;
   let admin: UserAdmin;
   let config: GatewayConfig;
+  let upstream: FakeMcpServer;
 
   beforeAll(async () => {
-    config = await testConfig(issuer, ['b2b', 'djia', 'ponude', 'shared']);
+    upstream = await startFakeMcpServer({ sessions: true, requiredAuthorization: 'Bearer secret-one' });
+    config = await testConfig(issuer, ['b2b', 'djia', 'ponude', 'shared'], { b2b: upstream.url });
     config.upstreams = config.upstreams.map((u) => {
       if (u.name === 'djia') return { ...u, auth: { type: 'basic', mode: 'per_user' } };
       if (u.name === 'shared') return { ...u, auth: { type: 'bearer', mode: 'shared', secretEnv: 'SHARED_SECRET' } };
@@ -45,6 +48,7 @@ describeDb('my tokens page', () => {
   afterAll(async () => {
     await db?.query('DELETE FROM users');
     await app?.close();
+    await upstream?.close();
   });
 
   async function createUser(username: string, changed = true) {
@@ -114,6 +118,23 @@ describeDb('my tokens page', () => {
 
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'delete' })).status).toBe(303);
     expect(await stored('alice')).toHaveLength(0);
+  });
+
+  it('checks a saved token with one initialize to the upstream', async () => {
+    const { agent, csrf } = await signIn('alice');
+    expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'check' })).status).toBe(400);
+    await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'secret-one' });
+    expect((await agent.get('/tokens')).text).toContain('value="check"');
+    upstream.reset();
+    const good = await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'check' });
+    expect(good.status).toBe(200);
+    expect(good.text).toContain('b2b: The token works.');
+    expect(upstream.requests[0]!.headers.authorization).toBe('Bearer secret-one');
+    expect(upstream.requests[0]!.body).toMatchObject({ method: 'initialize' });
+    await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'wrong' });
+    const bad = await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'check' });
+    expect(bad.text).toContain('b2b: The server rejected the token.');
+    expect(bad.text).not.toContain('wrong');
   });
 
   it('stores basic credentials as user:password and rejects a colon in the user', async () => {

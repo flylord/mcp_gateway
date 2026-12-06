@@ -23,6 +23,11 @@ function row(item: TokenRow, csrf: string): string {
       ? ''
       : `<form method="post" action="${action}">
 ${hidden('csrf', csrf)}
+${hidden('action', 'check')}
+<button type="submit">Check</button>
+</form>
+<form method="post" action="${action}">
+${hidden('csrf', csrf)}
 ${hidden('action', 'delete')}
 <button type="submit">Delete</button>
 </form>`;
@@ -39,13 +44,14 @@ ${remove}
 </section>`;
 }
 
-export function tokensPage(options: { username: string; csrf: string; rows: TokenRow[]; error?: string }): string {
+export function tokensPage(options: { username: string; csrf: string; rows: TokenRow[]; error?: string; notice?: string }): string {
   const list = options.rows.length === 0 ? '<p>No server needs a token of your own.</p>' : options.rows.map((item) => row(item, options.csrf)).join('\n');
   return layout(
     'My tokens',
     `<h1>My tokens</h1>
 <p class="note">Signed in as ${escapeHtml(options.username)}. A saved token is never shown again.</p>
 ${formError(options.error)}
+${options.notice === undefined ? '' : `<p class="note" role="status">${escapeHtml(options.notice)}</p>`}
 ${list}
 <form method="post" action="/tokens/logout">
 ${hidden('csrf', options.csrf)}

@@ -88,7 +88,7 @@ describeDb('audit log', () => {
   });
 
   it('logs missing credentials and unreachable upstreams with a matching status', async () => {
-    expect((await post('nocred', call(1))).status).toBe(403);
+    expect((await post('nocred', call(1))).status).toBe(200);
     expect(await rows()).toMatchObject([{ upstream: 'nocred', tool: 'echo', status: 'missing_credential' }]);
     await db.query('DELETE FROM audit_log');
     expect((await post('down', call(1))).status).toBe(502);

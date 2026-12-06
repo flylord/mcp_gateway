@@ -80,8 +80,20 @@ describeDb('upstream credential injection', () => {
 
   it('answers a missing per user credential without calling the upstream', async () => {
     const response = await post('user_missing');
-    expect(response.status).toBe(403);
-    expect(response.body.error).toBe('missing_credential');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ jsonrpc: '2.0', id: 2, result: { isError: true, content: [{ type: 'text', text: expect.stringContaining(`${issuer}/tokens`) }] } });
+    expect(servers.user_missing!.requests).toHaveLength(0);
+  });
+
+  it('lets the connector initialize and list tools without a credential', async () => {
+    const init = await post('user_missing', { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
+    expect(init.status).toBe(200);
+    expect(init.body.result.instructions).toContain(`${issuer}/tokens`);
+    expect(init.headers['mcp-session-id']).toBeUndefined();
+    const list = await post('user_missing', { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    expect(list.body.result).toEqual({ tools: [] });
+    const get = await request(app.getHttpServer()).get('/mcp/user_missing').set('Authorization', `Bearer ${tokens.user_missing}`).set('Accept', 'text/event-stream');
+    expect(get.status).toBe(405);
     expect(servers.user_missing!.requests).toHaveLength(0);
   });
 
@@ -91,8 +103,7 @@ describeDb('upstream credential injection', () => {
     );
     try {
       const response = await post('user_missing');
-      expect(response.status).toBe(403);
-      expect(response.body.error).toBe('missing_credential');
+      expect(response.body.result.isError).toBe(true);
       expect(servers.user_missing!.requests).toHaveLength(0);
     } finally {
       await db.query("DELETE FROM user_credentials WHERE upstream_name = 'user_missing'");

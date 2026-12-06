@@ -5,7 +5,9 @@ import type { GatewayConfig } from '../config/load-config.js';
 import type { Upstream } from '../config/upstreams.js';
 import { LoginCsrf, readCookie } from '../login/csrf.js';
 import { messagePage } from '../login/login-page.js';
+import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from '../mcp/upstream-authorization.js';
 import { tokensPage, type TokenRow } from './tokens-page.js';
+import { checkUpstream } from './upstream-check.js';
 import { UserCredentials } from './user-credentials.js';
 import { SESSION_COOKIE, sessionCookie, type WebSession, WebSessions } from './web-sessions.js';
 
@@ -23,6 +25,7 @@ export class TokensController {
     @Inject(WebSessions) private readonly sessions: WebSessions,
     @Inject(UserCredentials) private readonly credentials: UserCredentials,
     @Inject(LoginCsrf) private readonly csrf: LoginCsrf,
+    @Inject(UPSTREAM_AUTHORIZATION) private readonly authorization: UpstreamAuthorization,
   ) {}
 
   @Get()
@@ -58,6 +61,17 @@ export class TokensController {
     const upstream = (await this.offered(session.user.id)).find((item) => item.name === name);
     if (upstream === undefined) {
       this.send(res, 404, messagePage('Not found', 'This server does not take a token of your own.'));
+      return;
+    }
+    if (text(form, 'action') === 'check') {
+      const credential = await this.authorization.authorization(upstream, session.user.id);
+      if (credential.kind === 'missing') {
+        await this.render(res, session, 400, `${upstream.name}: No token is saved.`);
+        return;
+      }
+      const result = await checkUpstream(upstream.url, credential.authorization, this.config.env.upstreamTimeoutMs);
+      if (result.ok) await this.render(res, session, 200, undefined, `${upstream.name}: The token works.`);
+      else await this.render(res, session, 200, `${upstream.name}: ${result.reason}`);
       return;
     }
     if (text(form, 'action') === 'delete') {
@@ -98,10 +112,10 @@ export class TokensController {
     return this.config.upstreams.filter((item) => item.auth.mode === 'per_user' && granted.has(item.name));
   }
 
-  private async render(res: Response, session: WebSession, status: number, error?: string): Promise<void> {
+  private async render(res: Response, session: WebSession, status: number, error?: string, notice?: string): Promise<void> {
     const saved = await this.credentials.statuses(session.user.id);
     const rows: TokenRow[] = (await this.offered(session.user.id)).map((item) => ({ upstream: item.name, type: item.auth.type, updatedAt: saved.get(item.name) }));
-    this.send(res, status, tokensPage({ username: session.user.username, csrf: this.csrf.token(session.id), rows, error }));
+    this.send(res, status, tokensPage({ username: session.user.username, csrf: this.csrf.token(session.id), rows, error, notice }));
   }
 
   private async session(req: Request, res: Response): Promise<WebSession | undefined> {
