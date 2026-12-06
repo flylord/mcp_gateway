@@ -8,4 +8,6 @@
 - `app/api/src/cli/`: admin CLI
 - `app/api/src/database/`: data source, migrations, migration runner
 - `app/packages/shared/`: shared types, consumed as TypeScript source (`@mcp-gateway/shared`)
-- `Dockers/`, `docs/`, `research_notes/`, `scripts/`: placeholders, empty for now
+- `scripts/app-manager.sh`: local start, stop, restart, status of the API on the host (PID in `.pids/`, log in `.logs/api.log`)
+- `Dockers/`: README only; no containers, the database is the shared devdb
+- `docs/`, `research_notes/`: placeholders, empty for now

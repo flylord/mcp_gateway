@@ -17,7 +17,7 @@ describe('loadGatewayEnv', () => {
   it('parses a complete configuration', () => {
     const env = loadGatewayEnv(valid);
     expect(env.issuer).toBe('https://mcp.example.com');
-    expect(env.port).toBe(3000);
+    expect(env.port).toBe(3010);
     expect(env.encryptionKey).toHaveLength(32);
     expect(env.jwtSigningKey).toHaveLength(32);
     expect(env.database.database).toBe('mcp_gateway');

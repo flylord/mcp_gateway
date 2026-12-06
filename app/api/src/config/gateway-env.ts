@@ -38,7 +38,7 @@ export function loadGatewayEnv(source: Record<string, string | undefined> = proc
   const missing = REQUIRED.filter((key) => !source[key]?.trim());
   if (missing.length > 0) throw new Error(`Missing environment variables: ${missing.join(', ')}`);
 
-  const port = Number(source.PORT ?? 3000);
+  const port = Number(source.PORT ?? 3010);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid PORT: "${source.PORT}"`);
 
   return {
