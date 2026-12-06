@@ -29,6 +29,7 @@ Gitignored at repo root; template `app/api/upstreams.example.yaml`. Parsed by `p
 - `auth.type`: `bearer` or `basic`.
 - `auth.mode`: `shared` or `per_user`.
 - `auth.secret_env`: required with `shared` (an uppercase env variable name that must be set), forbidden with `per_user`.
+- `openapi`: only with `type: rest`. `spec` (file path, relative to the upstreams file directory, or http(s) URL, read once at startup), `operations` (non empty list of allowed operationIds), `descriptions` (optional map from a listed operationId to a tool description). See [modules/rest-mcp.md](modules/rest-mcp.md).
 
 Known upstreams in the template, all `per_user` because each upstream's own token or WordPress user decides the allowed tools:
 

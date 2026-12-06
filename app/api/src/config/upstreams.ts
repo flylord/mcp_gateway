@@ -1,3 +1,4 @@
+import { isAbsolute, resolve } from 'node:path';
 import { parse } from 'yaml';
 
 export type UpstreamAuthType = 'bearer' | 'basic';
@@ -6,11 +7,19 @@ export type UpstreamType = 'mcp' | 'rest';
 
 export type UpstreamAuth = { type: UpstreamAuthType; mode: 'shared'; secretEnv: string } | { type: UpstreamAuthType; mode: 'per_user' };
 
+/** OpenAPI source of a rest upstream: spec file path or URL, allowed operationIds, optional description overrides. */
+export interface OpenApiConfig {
+  spec: string;
+  operations: string[];
+  descriptions: Record<string, string>;
+}
+
 export interface Upstream {
   name: string;
   type: UpstreamType;
   url: string;
   auth: UpstreamAuth;
+  openapi?: OpenApiConfig;
 }
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -30,8 +39,41 @@ function validUrl(value: unknown): boolean {
   }
 }
 
-/** Parses and validates upstreams.yaml; throws an Error listing every problem. */
-export function parseUpstreams(text: string, env: Record<string, string | undefined>): Upstream[] {
+function parseOpenApi(value: unknown, at: string, baseDir: string, problems: string[]): OpenApiConfig | undefined {
+  if (!isObject(value)) {
+    problems.push(`${at} must be a mapping`);
+    return undefined;
+  }
+  const { spec, operations, descriptions = {} } = value;
+  const before = problems.length;
+  if (typeof spec !== 'string' || spec.trim() === '') {
+    problems.push(`${at}.spec must be a file path or an http(s) URL`);
+  }
+  if (!Array.isArray(operations) || operations.length === 0 || !operations.every((o) => typeof o === 'string' && o !== '')) {
+    problems.push(`${at}.operations must be a non empty list of operationIds`);
+  }
+  if (!isObject(descriptions) || !Object.values(descriptions).every((d) => typeof d === 'string')) {
+    problems.push(`${at}.descriptions must map operationIds to text`);
+  } else if (Array.isArray(operations)) {
+    for (const id of Object.keys(descriptions)) {
+      if (!operations.includes(id)) {
+        problems.push(`${at}.descriptions.${id} is not in operations`);
+      }
+    }
+  }
+  if (problems.length > before) {
+    return undefined;
+  }
+  const location = (spec as string).trim();
+  return {
+    spec: /^https?:\/\//.test(location) || isAbsolute(location) ? location : resolve(baseDir, location),
+    operations: [...new Set(operations as string[])],
+    descriptions: descriptions as Record<string, string>,
+  };
+}
+
+/** Parses and validates upstreams.yaml; relative spec paths resolve against baseDir. Throws an Error listing every problem. */
+export function parseUpstreams(text: string, env: Record<string, string | undefined>, baseDir = process.cwd()): Upstream[] {
   let doc: unknown;
   try {
     doc = parse(text);
@@ -53,8 +95,16 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
       problems.push(`${at} must be a mapping`);
       return;
     }
-    const { name, url, auth, type: kind = 'mcp' } = entry;
+    const { name, url, auth, type: kind = 'mcp', openapi } = entry;
     if (kind !== 'mcp' && kind !== 'rest') problems.push(`${at}.type must be mcp or rest`);
+    let openapiConfig: OpenApiConfig | undefined;
+    if (openapi !== undefined) {
+      if (kind !== 'rest') {
+        problems.push(`${at}.openapi is only allowed with type rest`);
+      } else {
+        openapiConfig = parseOpenApi(openapi, `${at}.openapi`, baseDir, problems);
+      }
+    }
     if (typeof name !== 'string' || !NAME_PATTERN.test(name)) {
       problems.push(`${at}.name must match ${NAME_PATTERN.source}`);
     } else if (seen.has(name)) {
@@ -82,7 +132,7 @@ export function parseUpstreams(text: string, env: Record<string, string | undefi
     if (problems.length === 0) {
       const authOut: UpstreamAuth =
         mode === 'shared' ? { type: type as UpstreamAuthType, mode, secretEnv: secretEnv as string } : { type: type as UpstreamAuthType, mode: 'per_user' };
-      result.push({ name: name as string, type: kind as UpstreamType, url: url as string, auth: authOut });
+      result.push({ name: name as string, type: kind as UpstreamType, url: url as string, auth: authOut, ...(openapiConfig && { openapi: openapiConfig }) });
     }
   });
 

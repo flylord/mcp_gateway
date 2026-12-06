@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { type GatewayEnv, loadGatewayEnv } from './gateway-env.js';
 import { parseUpstreams, type Upstream } from './upstreams.js';
 
@@ -36,7 +36,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     } catch (error) {
       throw new Error(`upstreams.yaml: cannot read ${file}: ${(error as Error).message}`);
     }
-    return parseUpstreams(text, source);
+    return parseUpstreams(text, source, dirname(file));
   });
   if (!env || !upstreams) throw new ConfigError(problems);
   return { env, upstreams };

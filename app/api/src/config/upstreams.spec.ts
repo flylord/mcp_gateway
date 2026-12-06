@@ -65,4 +65,28 @@ upstreams:
       'upstreams[0].type must be mcp or rest',
     );
   });
+
+  it('parses an openapi source and resolves a relative spec path against the base directory', () => {
+    const yaml = `
+upstreams:
+  - name: pets
+    type: rest
+    url: https://api.test/v1
+    auth: { type: bearer, mode: per_user }
+    openapi:
+      spec: specs/pets.yaml
+      operations: [listPets, getPet]
+      descriptions: { listPets: Lists pets }
+`;
+    expect(parseUpstreams(yaml, env, '/etc/gw')[0]!.openapi).toEqual({ spec: '/etc/gw/specs/pets.yaml', operations: ['listPets', 'getPet'], descriptions: { listPets: 'Lists pets' } });
+    expect(parseUpstreams(yaml.replace('specs/pets.yaml', 'https://api.test/openapi.json'), env)[0]!.openapi!.spec).toBe('https://api.test/openapi.json');
+  });
+
+  it('validates the openapi source', () => {
+    const base = 'upstreams:\n  - { name: a, type: rest, url: "https://a.test/api", auth: { type: bearer, mode: per_user }, openapi: ';
+    expect(() => parseUpstreams(`${base}{ spec: x.yaml, operations: [] } }`, env)).toThrow('upstreams[0].openapi.operations must be a non empty list');
+    expect(() => parseUpstreams(`${base}{ operations: [a] } }`, env)).toThrow('upstreams[0].openapi.spec must be');
+    expect(() => parseUpstreams(`${base}{ spec: x.yaml, operations: [a], descriptions: { b: text } } }`, env)).toThrow('descriptions.b is not in operations');
+    expect(() => parseUpstreams(base.replace('type: rest, ', '') + '{ spec: x.yaml, operations: [a] } }', env)).toThrow('openapi is only allowed with type rest');
+  });
 });

@@ -9,6 +9,8 @@ import { McpAccess } from './mcp-access.js';
 import { McpAuthGuard } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
 import { RestMcpServer } from '../rest/rest-mcp-server.js';
+import { OpenApiToolSource } from '../rest/openapi-tools.js';
+import { DEFAULT_MAX_RESPONSE_BYTES } from '../rest/rest-call.js';
 import { REST_TOOL_SOURCES, RestToolRegistry, type RestToolSource } from '../rest/rest-tools.js';
 import { ToolCallRateLimiter } from './rate-limiter.js';
 import { DbUpstreamAuthorization, UPSTREAM_AUTHORIZATION } from './upstream-authorization.js';
@@ -33,7 +35,13 @@ export const mcpProviders: Provider[] = [
     useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey, process.env),
     inject: [DataSource, GATEWAY_CONFIG],
   },
-  { provide: REST_TOOL_SOURCES, useValue: [] },
+  {
+    provide: REST_TOOL_SOURCES,
+    useFactory: async (config: GatewayConfig): Promise<RestToolSource[]> => [
+      await OpenApiToolSource.load(config.upstreams, { timeoutMs: config.env.upstreamTimeoutMs, maxResponseBytes: DEFAULT_MAX_RESPONSE_BYTES }),
+    ],
+    inject: [GATEWAY_CONFIG],
+  },
   {
     provide: RestToolRegistry,
     useFactory: (config: GatewayConfig, sources: RestToolSource[]) => new RestToolRegistry(config.upstreams, sources),

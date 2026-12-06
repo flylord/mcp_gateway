@@ -30,3 +30,8 @@ upstreams:
   #     type: bearer
   #     mode: shared
   #     secret_env: SOME_API_TOKEN
+  #   openapi:
+  #     spec: specs/some-api.yaml  # file path relative to this file, or an http(s) URL read at startup
+  #     operations: [listItems, getItem]  # only these operationIds become tools
+  #     descriptions:
+  #       listItems: Lists items, newest first.

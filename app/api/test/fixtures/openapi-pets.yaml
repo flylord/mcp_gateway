@@ -1,0 +1,41 @@
+openapi: 3.0.3
+info: { title: Pets, version: '1' }
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: List pets
+      parameters:
+        - { name: limit, in: query, schema: { type: integer }, description: Max items }
+        - { name: tag, in: query, schema: { type: array, items: { type: string } } }
+        - { name: X-Trace, in: header, schema: { type: string } }
+        - { name: Authorization, in: header, schema: { type: string } }
+      responses: { '200': { description: ok } }
+    post:
+      operationId: createPet
+      summary: Create a pet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewPet' }
+      responses: { '201': { description: created } }
+  /pets/{petId}:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPet
+      description: Returns one pet.
+      responses: { '200': { description: ok } }
+    delete:
+      operationId: deletePet
+      responses: { '204': { description: gone } }
+components:
+  schemas:
+    NewPet:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        nickname: { type: string, nullable: true }
+        parent: { $ref: '#/components/schemas/NewPet' }
