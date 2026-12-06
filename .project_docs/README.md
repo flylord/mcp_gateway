@@ -2,7 +2,7 @@
 
 An MCP gateway that will let ChatGPT custom connectors (OAuth) reach Human's own MCP servers (bearer or HTTP Basic). The agreed design lives in the root `CLAUDE.md` and in the research notes of PM project 39. This folder documents only what exists in code.
 
-Current state: skeleton. One NestJS API with a health endpoint, the TypeORM database layer with the initial schema migration, startup validation of `.env` and `upstreams.yaml`, the admin CLI for users, grants and token revocation, the local `scripts/app-manager.sh`, the deploy script with pm2 config, a fake MCP upstream for integration tests, OAuth discovery endpoints with a 401 challenge on `/mcp/<name>`, the CIMD client metadata resolver for ChatGPT, the `/authorize` endpoint, the login page (password, TOTP, lockout, first login password change) with database backed grants and authorization codes, and an empty shared package.
+Current state: skeleton. One NestJS API with a health endpoint, the TypeORM database layer with the initial schema migration, startup validation of `.env` and `upstreams.yaml`, the admin CLI for users, grants and token revocation, the local `scripts/app-manager.sh`, the deploy script with pm2 config, a fake MCP upstream for integration tests, OAuth discovery endpoints with a 401 challenge on `/mcp/<name>`, the CIMD client metadata resolver for ChatGPT, the `/authorize` endpoint, the login page (password, TOTP, lockout, first login password change) with database backed grants and authorization codes, the token endpoint with access JWTs and refresh token rotation, and an empty shared package.
 
 ## Pages
 
@@ -18,9 +18,10 @@ Current state: skeleton. One NestJS API with a health endpoint, the TypeORM data
 - [modules/oauth-cimd.md](modules/oauth-cimd.md): CIMD client_id allowlist, metadata fetch, cache and `redirect_uri` check
 - [modules/oauth-authorize.md](modules/oauth-authorize.md): `/authorize`, pending requests, grants, authorization codes
 - [modules/login.md](modules/login.md): `/login` page, CSRF, lockout, password change
+- [modules/oauth-token.md](modules/oauth-token.md): `/token`, access JWT, refresh rotation, access token verifier
 
 ## Not yet implemented
 
-OAuth token endpoint, token verification, MCP proxy, TypeORM entities. Do not document them here until code exists.
+Use of the access token verifier on `/mcp/<name>`, MCP proxy, TypeORM entities. Do not document them here until code exists.
 
-Last verified: login page commit (PM task 497).
+Last verified: token endpoint commit (PM task 498).

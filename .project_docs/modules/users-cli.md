@@ -17,12 +17,12 @@ Run in `app/api` as `pnpm <command>` (each builds first, then runs `dist/cli/mai
 - `user:create <username>`: prints a temporary password and the TOTP URI. Username `^[a-z0-9][a-z0-9._-]{1,63}$`.
 - `user:reset-password <username>`: new temporary password, sets `must_change_password`, clears failed logins and lock.
 - `user:reset-totp <username>`: new TOTP secret, prints URI.
-- `user:disable <username>`: sets `disabled`, revokes the user's tokens. `user:enable <username>` clears it.
+- `user:disable <username>`: sets `disabled`, revokes the user's tokens (refresh, codes, access). `user:enable <username>` clears it.
 - `user:unlock <username>`: `failed_logins = 0`, `locked_until = NULL`.
 - `user:list`: username, status (active/disabled, locked), failed logins, upstreams, created time.
 - `user:grant <username> <upstream>`: upstream must exist in `upstreams.yaml`; idempotent.
 - `user:revoke <username> <upstream>`: removes the grant; reports when none existed.
-- `tokens:revoke-all [username]`: sets `revoked_at` on active refresh tokens and deletes unused auth codes, for everyone or one user. Access tokens stay valid until expiry.
+- `tokens:revoke-all [username]`: sets `revoked_at` on active refresh tokens and deletes unused auth codes, and increments `users.token_generation`, for everyone or one user. Issued access tokens are rejected at once by `AccessTokenVerifier`.
 
 ## Data
 TOTP secrets are stored encrypted in `users.totp_secret`. Secrets and passwords are printed only to the admin terminal, never stored in plain text.

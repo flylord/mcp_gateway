@@ -1,7 +1,7 @@
 # OAuth discovery
 
 ## Responsibility
-Publishes OAuth metadata so ChatGPT can find the gateway as authorization server, and answers every `/mcp/<name>` request with a 401 challenge. Authorize, token, login and token verification do not exist yet.
+Publishes OAuth metadata so ChatGPT can find the gateway as authorization server, and answers every `/mcp/<name>` request with a 401 challenge. Authorize, login and token: see their module pages.
 
 ## Entry points and key files
 - `app/api/src/oauth/discovery.ts`: pure builders `authorizationServerMetadata`, `protectedResourceMetadata`, `resourceUrl`, `resourceMetadataUrl`, `bearerChallenge`
@@ -16,7 +16,6 @@ Publishes OAuth metadata so ChatGPT can find the gateway as authorization server
 - Any method on `/mcp/:name`: 404 for unknown names, otherwise 401 with `WWW-Authenticate: Bearer resource_metadata="<issuer>/.well-known/oauth-protected-resource/mcp/<name>"`. When an `Authorization: Bearer ...` header is present, `error="invalid_token", ` is added before `resource_metadata` and the JSON body is `{"error":"invalid_token"}`, else `{"error":"unauthorized"}`.
 
 ## Important constraints
-- The `/authorize` and `/token` URLs are advertised but not yet implemented.
 - `McpChallengeController` is a placeholder until token verification and the proxy exist.
 
 ## Tests and verification

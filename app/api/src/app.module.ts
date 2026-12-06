@@ -10,6 +10,8 @@ import { authorizeProviders } from './oauth/authorize.provider.js';
 import { clientMetadataProviders } from './oauth/client-metadata.provider.js';
 import { DiscoveryController } from './oauth/discovery.controller.js';
 import { McpChallengeController } from './oauth/mcp-challenge.controller.js';
+import { TokenController } from './oauth/token.controller.js';
+import { tokenProviders } from './oauth/token.provider.js';
 
 @Module({})
 export class AppModule {
@@ -17,8 +19,8 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [DatabaseModule.forRoot(config.env.database)],
-      controllers: [HealthController, AuthorizeController, DiscoveryController, McpChallengeController, LoginController],
-      providers: [{ provide: GATEWAY_CONFIG, useValue: config }, ...clientMetadataProviders, ...authorizeProviders, ...loginProviders],
+      controllers: [HealthController, AuthorizeController, DiscoveryController, McpChallengeController, LoginController, TokenController],
+      providers: [{ provide: GATEWAY_CONFIG, useValue: config }, ...clientMetadataProviders, ...authorizeProviders, ...loginProviders, ...tokenProviders],
     };
   }
 }

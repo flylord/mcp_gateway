@@ -27,6 +27,10 @@ All `user_id` foreign keys cascade on delete except `audit_log`.
 
 Adds `users.must_change_password` (tinyint, default 1). New users and `user:reset-password` get 1; the login page clears it after a password change.
 
+## Migration `1765200000000-token-generation.ts`
+
+Adds `users.token_generation` (int unsigned, default 0). Access JWTs carry it as `gen`; `tokens:revoke-all` and `user:disable` increment it, which invalidates every issued access token of the user.
+
 ## Local databases
 
 On the shared devdb (`127.0.0.1:3306`): `mcp_gateway` (dev) and `mcp_gateway_test` (all e2e tests that boot `AppModule`, plus migration and CLI tests), both owned by user `mcp_gateway`.

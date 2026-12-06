@@ -6,7 +6,7 @@
 - `app/api/src/config/`: env and `upstreams.yaml` loading and validation
 - `app/api/src/auth/`: password hashing (argon2id), TOTP, `LoginService`
 - `app/api/src/login/`: login page controller, HTML, CSRF, password change tickets
-- `app/api/src/oauth/`: discovery, CIMD, authorize, grants, authorization codes
+- `app/api/src/oauth/`: discovery, CIMD, authorize, grants, authorization codes, token endpoint, JWT, refresh tokens
 - `app/api/test/support/`: `testConfig()` and `describeDb` for e2e specs
 - `app/api/src/crypto/`: AES-256-GCM secret box
 - `app/api/src/cli/`: admin CLI

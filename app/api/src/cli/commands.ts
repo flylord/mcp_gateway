@@ -81,7 +81,7 @@ export const COMMANDS: Record<string, Command> = {
     optional: true,
     async run(admin, [username], out) {
       const count = await admin.revokeAllTokens(username);
-      out(`Revoked ${count} refresh tokens${username ? ` of ${username}` : ''}; access tokens stay valid until they expire (1 hour)`);
+      out(`Revoked ${count} refresh tokens${username ? ` of ${username}` : ''} and invalidated all access tokens`);
     },
   },
 };

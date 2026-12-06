@@ -104,7 +104,7 @@ export class UserAdmin {
     }));
   }
 
-  /** Revokes refresh tokens and unused auth codes; returns the number of refresh tokens revoked. */
+  /** Revokes access tokens (generation bump), refresh tokens and unused auth codes; returns the number of refresh tokens revoked. */
   async revokeAllTokens(username?: string): Promise<number> {
     if (username === undefined) return this.revokeTokensWhere('1 = 1', []);
     return this.revokeTokensWhere('user_id = ?', [await this.userId(username)]);
@@ -114,6 +114,7 @@ export class UserAdmin {
     return this.db.transaction(async (manager) => {
       const result = await manager.query(`UPDATE refresh_tokens SET revoked_at = NOW(3) WHERE revoked_at IS NULL AND ${condition}`, params);
       await manager.query(`DELETE FROM auth_codes WHERE used_at IS NULL AND ${condition}`, params);
+      await manager.query(`UPDATE users SET token_generation = token_generation + 1 WHERE ${condition.replace('user_id', 'id')}`, params);
       return result.affectedRows as number;
     });
   }
