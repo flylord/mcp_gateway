@@ -11,4 +11,14 @@ Run from `app/`:
 - `scripts/app-manager.sh start|stop|restart|status` (repo root): runs `start:dev` on the host on `PORT` from `app/api/.env` (default 3010), checks the devdb port first and waits for `GET /health`
 - Admin CLI commands: see [modules/users-cli.md](modules/users-cli.md)
 
+## Fake MCP upstream
+
+`app/api/test/fake-mcp/fake-mcp-server.ts`: `startFakeMcpServer({ sessions, responseMode?, requiredAuthorization? })` starts a Streamable HTTP MCP server on a random `127.0.0.1` port at `/mcp`, for integration tests that must not depend on real upstreams.
+
+- Methods `initialize`, `tools/list`, `tools/call` (one `echo` tool); notifications get 202.
+- `sessions: false`: POST only, GET and DELETE return 405. `sessions: true`: `initialize` issues `Mcp-Session-Id`, later requests without it get 400, unknown ids 404; GET opens an SSE stream fed by `notify()`, DELETE ends the session.
+- `responseMode: 'sse'` answers POST as an SSE event instead of JSON; `requiredAuthorization` returns 401 on a mismatched `Authorization` header.
+- `requests` records method, path, headers and body of every request so tests can check forwarded credentials; `reset()` clears it, `close()` stops the server.
+- Covered by `app/api/test/fake-mcp-server.e2e-spec.ts`.
+
 Existing tests: `app/api/src/health/health.controller.spec.ts`, `app/api/src/database/database-env.spec.ts`, `app/api/src/config/*.spec.ts`, `app/api/test/health.e2e-spec.ts`, `app/api/src/auth/*.spec.ts`, `app/api/src/crypto/secret-box.spec.ts`, `app/api/src/cli/commands.spec.ts`, `app/api/test/user-admin.e2e-spec.ts` and `app/api/test/migrations.e2e-spec.ts` (both skipped unless `DATABASE_TEST_NAME` is set; need the devdb running).

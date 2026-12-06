@@ -2,6 +2,7 @@
 
 - `app/`: pnpm workspace root (`pnpm-workspace.yaml`, `tsconfig.base.json`)
 - `app/api/`: NestJS API, `src/` code, `test/` Jest configs and e2e specs
+- `app/api/test/fake-mcp/`: fake MCP upstream for integration tests
 - `app/api/src/config/`: env and `upstreams.yaml` loading and validation
 - `app/api/src/auth/`: password hashing (argon2id) and TOTP
 - `app/api/src/crypto/`: AES-256-GCM secret box
