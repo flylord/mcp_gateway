@@ -29,6 +29,15 @@ Gitignored at repo root; template `app/api/upstreams.example.yaml`. Parsed by `p
 - `auth.mode`: `shared` or `per_user`.
 - `auth.secret_env`: required with `shared` (an uppercase env variable name that must be set), forbidden with `per_user`.
 
+Known upstreams in the template, all `per_user` because each upstream's own token or WordPress user decides the allowed tools:
+
+- `b2b`: bearer, `<b2b host>/api/mcp`; b2b answers only on its portal host (`B2B_HOST`), so the URL must use that host name, not a bare `localhost` port.
+- `ponude`: bearer, `/api/mcp`, stateless, GET and DELETE answer 405.
+- `project_manager`: bearer, `/mcp`, sessions with `Mcp-Session-Id` (UUID) on POST, GET and DELETE; rejects a foreign `Origin`.
+- `djia-builder`: basic (WordPress user and application password), `/wp-json/djia-builder/v1/mcp`, POST only, rejects a foreign `Origin`, off until enabled in the plugin settings.
+
+The proxy never forwards `Origin` (`requestHeaders()` in `app/api/src/mcp/proxy-headers.ts`).
+
 Result type `Upstream` (`auth.secretEnv` holds the variable name, never the secret).
 
 The loaded `GatewayConfig` is injected into Nest through the `GATEWAY_CONFIG` provider of `AppModule.forRoot(config)`.

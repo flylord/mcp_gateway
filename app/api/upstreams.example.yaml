@@ -1,12 +1,24 @@
+# Copy to upstreams.yaml. Shared secrets go in .env under secret_env; per_user tokens are entered on /tokens.
 upstreams:
+  # b2b answers only on its portal host (B2B_HOST), so the URL uses that host name.
   - name: b2b
-    url: http://localhost:3001/mcp
+    url: https://b2b.example.com/api/mcp
     auth:
       type: bearer
-      mode: shared
-      secret_env: B2B_TOKEN
+      mode: per_user
+  - name: ponude
+    url: http://localhost:4200/api/mcp
+    auth:
+      type: bearer
+      mode: per_user
+  - name: project_manager
+    url: http://localhost:3030/mcp
+    auth:
+      type: bearer
+      mode: per_user
+  # WordPress user and application password; enable Settings > API keys > MCP server in the plugin.
   - name: djia-builder
-    url: https://example.com/wp-json/djia-builder/mcp
+    url: https://example.com/wp-json/djia-builder/v1/mcp
     auth:
       type: basic
       mode: per_user

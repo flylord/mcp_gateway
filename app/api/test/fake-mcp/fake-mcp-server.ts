@@ -7,6 +7,8 @@ export interface FakeMcpOptions {
   responseMode?: 'json' | 'sse';
   requiredAuthorization?: string;
   headerDelayMs?: number;
+  rejectOrigin?: boolean;
+  requiredHost?: boolean;
 }
 
 export interface RecordedRequest {
@@ -88,6 +90,7 @@ export async function startFakeMcpServer(initial: FakeMcpOptions): Promise<FakeM
   const streams = new Map<string, ServerResponse>();
   const streamWaiters = new Map<string, () => void>();
   const delays = new Set<NodeJS.Timeout>();
+  let port = 0;
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const raw = await readBody(req);
@@ -116,6 +119,14 @@ export async function startFakeMcpServer(initial: FakeMcpOptions): Promise<FakeM
 
     if (req.url !== '/mcp') {
       sendStatus(res, 404, 'Not found');
+      return;
+    }
+    if (options.rejectOrigin && req.headers.origin !== undefined) {
+      sendStatus(res, 403, 'Requests from other sites are not accepted');
+      return;
+    }
+    if (options.requiredHost && req.headers.host !== `127.0.0.1:${port}`) {
+      sendStatus(res, 404, 'Unknown host');
       return;
     }
     if (options.requiredAuthorization !== undefined && req.headers.authorization !== options.requiredAuthorization) {
@@ -199,7 +210,7 @@ export async function startFakeMcpServer(initial: FakeMcpOptions): Promise<FakeM
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
+  port = (server.address() as AddressInfo).port;
 
   return {
     url: `http://127.0.0.1:${port}/mcp`,

@@ -47,6 +47,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 ## Tests and verification
 - `app/api/src/mcp/proxy-headers.spec.ts` (unit)
 - `app/api/test/mcp-proxy.e2e-spec.ts` (database, fake MCP server): stateless JSON, SSE reply with upstream credential, session id both ways, GET stream with `Last-Event-ID` kept open past the timeout, DELETE, unreachable upstream, header timeout 504, upstream 401 mapped to 502
+- `app/api/test/mcp-upstream-quirks.e2e-spec.ts` (database, fake MCP servers): one fake per known upstream; b2b and ponude stateless bearer with the upstream's own Host header, djia-builder Basic and POST only with a foreign Origin never forwarded, project_manager session id on POST and GET with SSE replies
 - `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer and basic headers received upstream, missing credential answered locally (tools/call isError with link, initialize, empty tools/list, GET 405), body over 100kb
 - `app/api/src/mcp/missing-credential.spec.ts` (unit): replies per method, batch, notifications, GET, DELETE, invalid body
 - `app/api/src/mcp/tool-calls.spec.ts`, `app/api/src/mcp/rate-limiter.spec.ts` (unit)
