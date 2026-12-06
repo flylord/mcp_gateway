@@ -1,5 +1,6 @@
 import { All, BadGatewayException, Controller, ForbiddenException, GatewayTimeoutException, HttpException, HttpStatus, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { AuditLog } from './audit-log.js';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
 import { McpAuthGuard, type McpRequest } from './mcp-auth.guard.js';
@@ -17,26 +18,42 @@ export class McpController {
     @Inject(UPSTREAM_AUTHORIZATION) private readonly credentials: UpstreamAuthorization,
     private readonly proxy: McpProxy,
     private readonly rateLimiter: ToolCallRateLimiter,
+    private readonly audit: AuditLog,
   ) {}
 
   @All(':name')
   async handle(@Param('name') name: string, @Req() req: McpRequest, @Res() res: Response): Promise<void> {
     const upstream = this.config.upstreams.find((u) => u.name === name)!;
     const calls = req.method === 'POST' ? toolCalls((req as McpRequest & { rawBody?: Buffer }).rawBody) : [];
-    const decision = this.rateLimiter.take(req.mcpClaims!.userId, calls.length);
+    const startedAt = new Date();
+    const userId = req.mcpClaims!.userId;
+    const log = (status: string): void => {
+      void this.audit.record({ userId, upstream: name, startedAt, durationMs: Date.now() - startedAt.getTime(), status }, calls);
+    };
+    const decision = this.rateLimiter.take(userId, calls.length);
     if (!decision.allowed) {
+      log('rate_limited');
       res.setHeader('Retry-After', String(decision.retryAfterSeconds));
       throw new HttpException({ error: 'rate_limited', error_description: 'Too many tool calls, try again later' }, HttpStatus.TOO_MANY_REQUESTS);
     }
-    const credential = await this.credentials.authorization(upstream, req.mcpClaims!.userId);
-    if (credential.kind === 'missing') throw new ForbiddenException({ error: 'missing_credential', error_description: `No credential is stored for upstream "${name}"` });
+    const credential = await this.credentials.authorization(upstream, userId);
+    if (credential.kind === 'missing') {
+      log('missing_credential');
+      throw new ForbiddenException({ error: 'missing_credential', error_description: `No credential is stored for upstream "${name}"` });
+    }
     const outcome = await this.proxy.forward({ url: upstream.url, authorization: credential.authorization }, req, res);
     switch (outcome.kind) {
+      case 'relayed':
+        log(outcome.status < 400 ? 'ok' : `http_${outcome.status}`);
+        return;
       case 'unreachable':
+        log('upstream_unavailable');
         throw new BadGatewayException({ error: 'upstream_unavailable', error_description: 'The upstream server is not reachable' });
       case 'timeout':
+        log('upstream_timeout');
         throw new GatewayTimeoutException({ error: 'upstream_timeout', error_description: 'The upstream server did not respond in time' });
       case 'credential_rejected':
+        log('upstream_credential_rejected');
         throw new BadGatewayException({ error: 'upstream_credential_rejected', error_description: `The upstream server rejected the credential for "${name}"` });
     }
   }

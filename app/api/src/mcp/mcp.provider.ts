@@ -4,6 +4,7 @@ import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
 import { AccessTokenVerifier } from '../oauth/access-tokens.js';
 import { UPSTREAM_GRANTS, type UpstreamGrants } from '../oauth/authorize.js';
+import { AuditLog } from './audit-log.js';
 import { McpAccess } from './mcp-access.js';
 import { McpAuthGuard } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
@@ -24,6 +25,7 @@ export const mcpProviders: Provider[] = [
     inject: [GATEWAY_CONFIG],
   },
   { provide: ToolCallRateLimiter, useFactory: () => new ToolCallRateLimiter(60, 60_000) },
+  { provide: AuditLog, useFactory: (db: DataSource) => new AuditLog(db), inject: [DataSource] },
   {
     provide: UPSTREAM_AUTHORIZATION,
     useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey, process.env),

@@ -7,7 +7,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 - `app/api/src/mcp/mcp.controller.ts`: `McpController.handle`, looks up the upstream, asks `UPSTREAM_AUTHORIZATION` for the credential, calls `McpProxy.forward`
 - `app/api/src/mcp/mcp-proxy.ts`: `McpProxy.forward(target, req, res)`, returns `relayed` (with status), `unreachable`, `timeout` or `credential_rejected`
 - `app/api/src/mcp/proxy-headers.ts`: `requestHeaders()`, `responseHeaders()`
-- `app/api/src/mcp/tool-calls.ts`: `toolCalls(rawBody)`, lists the `tools/call` messages of a single or batch body as `{ tool }` (name only, never arguments); invalid JSON gives `[]`. Meant to be reused by the audit log.
+- `app/api/src/mcp/tool-calls.ts`: `toolCalls(rawBody)`, lists the `tools/call` messages of a single or batch body as `{ tool }` (name only, never arguments); invalid JSON gives `[]`.
 - `app/api/src/mcp/rate-limiter.ts`: `ToolCallRateLimiter.take(userId, count)`, in memory sliding window per user, registered in `mcp.provider.ts` with 60 calls per 60000 ms
 - `app/api/src/mcp/upstream-authorization.ts`: `UpstreamAuthorization` interface, `UPSTREAM_AUTHORIZATION` token and `DbUpstreamAuthorization` (registered in `mcp.provider.ts`)
 
@@ -26,6 +26,11 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 - Over the limit: 429 `{"error":"rate_limited"}` with `Retry-After` in seconds, and the upstream is not called.
 - State lives in process memory: one pm2 instance, reset on restart.
 
+## Audit log
+- `app/api/src/mcp/audit-log.ts`: `AuditLog.record(entry, calls)` inserts one `audit_log` row per `tools/call` (user, upstream, tool, start time, duration, status); requests without tool calls write nothing. Arguments, responses and tokens are never stored.
+- `McpController` calls it without awaiting, so the insert never delays or breaks the response; a failed insert is logged with Nest `Logger`, not thrown.
+- Status: `ok` (relayed, upstream status below 400), `http_<status>` (relayed 4xx/5xx), `rate_limited`, `missing_credential`, `upstream_unavailable`, `upstream_timeout`, `upstream_credential_rejected`. Duration of a relayed call runs until the response stream ends. Requests rejected by `McpAuthGuard` are not logged.
+
 ## Credential injection
 - `shared`: the secret is the env variable named by `auth.secret_env`.
 - `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `open()` from `app/api/src/crypto/secret-box.ts`. `key_version` is not read yet. Rows are written by a later task (user credential page).
@@ -41,4 +46,5 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 - `app/api/test/mcp-proxy.e2e-spec.ts` (database, fake MCP server): stateless JSON, SSE reply with upstream credential, session id both ways, GET stream with `Last-Event-ID` kept open past the timeout, DELETE, unreachable upstream, header timeout 504, upstream 401 mapped to 502
 - `app/api/test/mcp-credentials.e2e-spec.ts` (database, fake MCP server): shared and per user, bearer and basic headers received upstream, missing credential 403, body over 100kb
 - `app/api/src/mcp/tool-calls.spec.ts`, `app/api/src/mcp/rate-limiter.spec.ts` (unit)
+- `app/api/src/mcp/audit-log.spec.ts` (unit), `app/api/test/mcp-audit.e2e-spec.ts` (database): rows hold only the audit columns and no argument, response or token text; statuses for missing credential, unreachable upstream and rate limit; a missing table still returns 200
 - `app/api/test/mcp-rate-limit.e2e-spec.ts` (database, fake MCP server): 60 calls including a batch pass, `tools/list` not counted, the 61st gets 429 without reaching the upstream, other users unaffected
