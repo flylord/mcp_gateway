@@ -2,18 +2,17 @@ import { createHash } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
-import type { GatewayConfig } from '../src/config/load-config.js';
-import { AuthorizationService, UPSTREAM_GRANTS, type UpstreamGrants } from '../src/oauth/authorize.js';
+import { UserAdmin } from '../src/cli/user-admin.js';
+import { AUTH_CODE_STORE, type AuthCodeStore } from '../src/oauth/auth-codes.js';
+import { AuthorizationService } from '../src/oauth/authorize.js';
 import { CLIENT_METADATA_FETCHER } from '../src/oauth/client-metadata.provider.js';
+import { describeDb, testConfig } from './support/test-config.js';
 
 const issuer = 'https://gw.example.com';
 const clientId = 'https://chatgpt.com/oauth/abc/client.json';
 const redirectUri = 'https://chatgpt.com/connector_platform_oauth_redirect';
-const config = {
-  env: { issuer },
-  upstreams: [{ name: 'b2b', url: 'http://localhost:1/mcp', auth: { type: 'bearer', mode: 'per_user' } }],
-} as unknown as GatewayConfig;
 const query = {
   response_type: 'code',
   client_id: clientId,
@@ -24,11 +23,23 @@ const query = {
   resource: `${issuer}/mcp/b2b`,
 };
 
-describe('GET /authorize', () => {
+describeDb('GET /authorize', () => {
   let app: INestApplication;
+  let db: DataSource;
+  let admin: UserAdmin;
+
+  async function userId(username: string): Promise<number> {
+    const rows: { id: number }[] = await db.query('SELECT id FROM users WHERE username = ?', [username]);
+    return rows[0]!.id;
+  }
+
+  async function loginRequest(): Promise<string> {
+    const response = await request(app.getHttpServer()).get('/authorize').query(query);
+    return new URL(response.headers.location!).searchParams.get('request')!;
+  }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(await testConfig(issuer, ['b2b']))] })
       .overrideProvider(CLIENT_METADATA_FETCHER)
       .useValue(
         async (): Promise<Response> =>
@@ -36,27 +47,56 @@ describe('GET /authorize', () => {
             headers: { 'content-type': 'application/json' },
           }),
       )
-      .overrideProvider(UPSTREAM_GRANTS)
-      .useValue({ isAllowed: async (userId: number) => userId === 1 } satisfies UpstreamGrants)
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
+    db = app.get(DataSource);
+    admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer, upstreams: ['b2b'] });
+  });
+
+  beforeEach(async () => {
+    await db.query('DELETE FROM users');
   });
 
   afterAll(async () => {
+    await db?.query('DELETE FROM users');
     await app?.close();
   });
 
-  it('redirects to login, then a fake authenticated user gets a code', async () => {
+  it('redirects to login, then a granted user gets a single use code stored by hash', async () => {
+    await admin.createUser('alice');
+    await admin.grant('alice', 'b2b');
     const response = await request(app.getHttpServer()).get('/authorize').query(query);
     expect(response.status).toBe(302);
     expect(response.headers['cache-control']).toBe('no-store');
     const login = new URL(response.headers.location!);
     expect(`${login.origin}${login.pathname}`).toBe(`${issuer}/login`);
-    const location = new URL(await app.get(AuthorizationService).complete(login.searchParams.get('request')!, { id: 1, username: 'alice' }));
-    expect(location.searchParams.get('code')).toBeTruthy();
+    const location = new URL(await app.get(AuthorizationService).complete(login.searchParams.get('request')!, { id: await userId('alice'), username: 'alice' }));
+    const code = location.searchParams.get('code')!;
+    expect(code).toBeTruthy();
+    const [row] = await db.query('SELECT code_hash, TIMESTAMPDIFF(SECOND, created_at, expires_at) AS ttl FROM auth_codes');
+    expect(row.code_hash).toBe(createHash('sha256').update(code).digest('hex'));
+    expect(Number(row.ttl)).toBe(60);
+    const codes = app.get<AuthCodeStore>(AUTH_CODE_STORE);
+    expect(await codes.consume(code)).toMatchObject({ userId: await userId('alice'), resource: query.resource, codeChallenge: query.code_challenge });
+    expect(await codes.consume(code)).toBeUndefined();
     expect(location.searchParams.get('state')).toBe('xyz');
     expect(location.searchParams.get('iss')).toBe(issuer);
+  });
+
+  it('denies a user without a grant in user_upstreams', async () => {
+    await admin.createUser('bob');
+    const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('bob'), username: 'bob' }));
+    expect(location.searchParams.get('error')).toBe('access_denied');
+    expect(location.searchParams.get('code')).toBeNull();
+  });
+
+  it('rejects an expired code', async () => {
+    await admin.createUser('alice');
+    await admin.grant('alice', 'b2b');
+    const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('alice'), username: 'alice' }));
+    await db.query('UPDATE auth_codes SET expires_at = NOW(3) - INTERVAL 1 SECOND');
+    expect(await app.get<AuthCodeStore>(AUTH_CODE_STORE).consume(location.searchParams.get('code')!)).toBeUndefined();
   });
 
   it('redirects protocol errors to the client with iss', async () => {

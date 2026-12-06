@@ -2,13 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
-import type { GatewayConfig } from '../src/config/load-config.js';
+import { describeDb, testConfig } from './support/test-config.js';
 
-describe('GET /health', () => {
+describeDb('GET /health', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot({ env: { issuer: 'http://localhost:3010' }, upstreams: [] } as unknown as GatewayConfig)] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(await testConfig('http://localhost:3010'))] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
   });

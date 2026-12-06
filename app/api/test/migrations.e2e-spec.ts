@@ -29,7 +29,7 @@ describeDb('migrations on MariaDB', () => {
   });
 
   it('creates every table on an empty database', async () => {
-    expect(await runMigrations(env!)).toEqual(['InitialSchema1765000000000']);
+    expect(await runMigrations(env!)).toEqual(['InitialSchema1765000000000', 'PasswordChangeRequired1765100000000']);
     expect(await tableNames()).toEqual(TABLES);
   });
 

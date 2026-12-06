@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { DataSource } from 'typeorm';
 
 export interface AuthCodeGrant {
   userId: number;
@@ -52,5 +53,50 @@ export class InMemoryAuthCodeStore implements AuthCodeStore {
       return undefined;
     }
     return entry.grant;
+  }
+}
+
+interface AuthCodeRow {
+  user_id: number;
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  resource: string;
+  scope: string | null;
+}
+
+/** Single use authorization codes in the auth_codes table, stored by hash, 60 second lifetime. */
+export class DbAuthCodeStore implements AuthCodeStore {
+  constructor(private readonly db: DataSource) {}
+
+  async issue(grant: AuthCodeGrant): Promise<string> {
+    const code = randomBytes(32).toString('base64url');
+    await this.db.query('DELETE FROM auth_codes WHERE expires_at < NOW(3) - INTERVAL 1 DAY');
+    await this.db.query(
+      `INSERT INTO auth_codes (code_hash, user_id, client_id, redirect_uri, code_challenge, resource, scope, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3) + INTERVAL 60 SECOND)`,
+      [hash(code), grant.userId, grant.clientId, grant.redirectUri, grant.codeChallenge, grant.resource, grant.scope ?? null],
+    );
+    return code;
+  }
+
+  async consume(code: string): Promise<AuthCodeGrant | undefined> {
+    const key = hash(code);
+    const result = await this.db.query('UPDATE auth_codes SET used_at = NOW(3) WHERE code_hash = ? AND used_at IS NULL AND expires_at > NOW(3)', [key]);
+    if (result.affectedRows !== 1) return undefined;
+    const rows: AuthCodeRow[] = await this.db.query(
+      'SELECT user_id, client_id, redirect_uri, code_challenge, resource, scope FROM auth_codes WHERE code_hash = ?',
+      [key],
+    );
+    const row = rows[0];
+    if (row === undefined) return undefined;
+    return {
+      userId: row.user_id,
+      clientId: row.client_id,
+      redirectUri: row.redirect_uri,
+      codeChallenge: row.code_challenge,
+      resource: row.resource,
+      scope: row.scope ?? undefined,
+    };
   }
 }

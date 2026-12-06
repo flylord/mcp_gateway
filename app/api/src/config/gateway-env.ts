@@ -5,6 +5,7 @@ export interface GatewayEnv {
   issuer: string;
   encryptionKey: Buffer;
   jwtSigningKey: Buffer;
+  loginLockMinutes: number;
   database: DatabaseEnv;
 }
 
@@ -41,11 +42,15 @@ export function loadGatewayEnv(source: Record<string, string | undefined> = proc
   const port = Number(source.PORT ?? 3010);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid PORT: "${source.PORT}"`);
 
+  const loginLockMinutes = Number(source.LOGIN_LOCK_MINUTES ?? 15);
+  if (!Number.isInteger(loginLockMinutes) || loginLockMinutes < 1) throw new Error(`Invalid LOGIN_LOCK_MINUTES: "${source.LOGIN_LOCK_MINUTES}"`);
+
   return {
     port,
     issuer: parseIssuer(source.GATEWAY_ISSUER!),
     encryptionKey: decodeKey('GATEWAY_ENCRYPTION_KEY', source.GATEWAY_ENCRYPTION_KEY!, (n) => n === 32, 'exactly 32 bytes'),
     jwtSigningKey: decodeKey('GATEWAY_JWT_SIGNING_KEY', source.GATEWAY_JWT_SIGNING_KEY!, (n) => n >= 32, 'at least 32 bytes'),
+    loginLockMinutes,
     database: loadDatabaseEnv(source),
   };
 }

@@ -4,7 +4,10 @@
 - `app/api/`: NestJS API, `src/` code, `test/` Jest configs and e2e specs
 - `app/api/test/fake-mcp/`: fake MCP upstream for integration tests
 - `app/api/src/config/`: env and `upstreams.yaml` loading and validation
-- `app/api/src/auth/`: password hashing (argon2id) and TOTP
+- `app/api/src/auth/`: password hashing (argon2id), TOTP, `LoginService`
+- `app/api/src/login/`: login page controller, HTML, CSRF, password change tickets
+- `app/api/src/oauth/`: discovery, CIMD, authorize, grants, authorization codes
+- `app/api/test/support/`: `testConfig()` and `describeDb` for e2e specs
 - `app/api/src/crypto/`: AES-256-GCM secret box
 - `app/api/src/cli/`: admin CLI
 - `app/api/src/database/`: data source, migrations, migration runner

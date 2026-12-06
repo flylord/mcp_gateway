@@ -6,7 +6,7 @@ MariaDB through TypeORM 1.1.3 with the `mysql2` driver. Schema changes only by m
 
 - `app/api/src/database/database-env.ts`: `loadDatabaseEnv()` reads `DATABASE_*`, names every missing variable, validates the port, accepts a database name override (used by tests).
 - `app/api/src/database/data-source.ts`: `migrations` list, `dataSourceOptions()`, `createDataSource()` (charset `utf8mb4_unicode_ci`, timezone `Z`).
-- `app/api/src/database/database.module.ts`: `DatabaseModule.forRoot(env)` wraps `TypeOrmModule.forRoot` with `autoLoadEntities`. Not imported by `AppModule` yet.
+- `app/api/src/database/database.module.ts`: `DatabaseModule.forRoot(env)` wraps `TypeOrmModule.forRoot` with `autoLoadEntities`. Imported by `AppModule.forRoot`. Code uses raw SQL through the injected TypeORM `DataSource`; no entities.
 - `app/api/src/database/migrations-runner.ts`: `runMigrations()` (transaction per migration, returns executed names), `revertAllMigrations()`.
 - `app/api/src/database/run-migrations.ts`: entry point for `pnpm migration:run`.
 
@@ -23,6 +23,10 @@ All InnoDB, `utf8mb4_unicode_ci`, timestamps `datetime(3)`.
 
 All `user_id` foreign keys cascade on delete except `audit_log`.
 
+## Migration `1765100000000-password-change-required.ts`
+
+Adds `users.must_change_password` (tinyint, default 1). New users and `user:reset-password` get 1; the login page clears it after a password change.
+
 ## Local databases
 
-On the shared devdb (`127.0.0.1:3306`): `mcp_gateway` (dev) and `mcp_gateway_test` (migration e2e test), both owned by user `mcp_gateway`.
+On the shared devdb (`127.0.0.1:3306`): `mcp_gateway` (dev) and `mcp_gateway_test` (all e2e tests that boot `AppModule`, plus migration and CLI tests), both owned by user `mcp_gateway`.

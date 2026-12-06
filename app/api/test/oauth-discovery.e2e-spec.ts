@@ -2,20 +2,16 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
-import type { GatewayConfig } from '../src/config/load-config.js';
+import { describeDb, testConfig } from './support/test-config.js';
 
 const issuer = 'https://gw.example.com';
-const config = {
-  env: { issuer },
-  upstreams: [{ name: 'b2b', url: 'http://localhost:1/mcp', auth: { type: 'bearer', mode: 'per_user' } }],
-} as unknown as GatewayConfig;
 const metadataUrl = `${issuer}/.well-known/oauth-protected-resource/mcp/b2b`;
 
-describe('OAuth discovery', () => {
+describeDb('OAuth discovery', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(await testConfig(issuer, ['b2b']))] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
   });

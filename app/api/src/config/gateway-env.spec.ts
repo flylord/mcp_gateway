@@ -39,6 +39,12 @@ describe('loadGatewayEnv', () => {
     expect(() => loadGatewayEnv({ ...valid, GATEWAY_ENCRYPTION_KEY: 'not base64!' })).toThrow('GATEWAY_ENCRYPTION_KEY');
   });
 
+  it('reads LOGIN_LOCK_MINUTES with a default of 15', () => {
+    expect(loadGatewayEnv(valid).loginLockMinutes).toBe(15);
+    expect(loadGatewayEnv({ ...valid, LOGIN_LOCK_MINUTES: '60' }).loginLockMinutes).toBe(60);
+    expect(() => loadGatewayEnv({ ...valid, LOGIN_LOCK_MINUTES: '0' })).toThrow('LOGIN_LOCK_MINUTES');
+  });
+
   it('rejects an invalid PORT', () => {
     expect(() => loadGatewayEnv({ ...valid, PORT: 'abc' })).toThrow('Invalid PORT');
   });

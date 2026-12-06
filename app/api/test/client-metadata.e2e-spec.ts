@@ -1,17 +1,16 @@
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
-import type { GatewayConfig } from '../src/config/load-config.js';
+import { describeDb, testConfig } from './support/test-config.js';
 import { ClientMetadataResolver } from '../src/oauth/client-metadata.js';
 import { CLIENT_METADATA_FETCHER } from '../src/oauth/client-metadata.provider.js';
 
 const clientId = 'https://chatgpt.com/oauth/abc/client.json';
 const redirectUri = 'https://chatgpt.com/connector_platform_oauth_redirect';
-const config = { env: { issuer: 'https://gw.example.com' }, upstreams: [] } as unknown as GatewayConfig;
 
-describe('ClientMetadataResolver in AppModule', () => {
+describeDb('ClientMetadataResolver in AppModule', () => {
   it('uses the injected fetcher', async () => {
     const urls: string[] = [];
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(await testConfig('https://gw.example.com'))] })
       .overrideProvider(CLIENT_METADATA_FETCHER)
       .useValue(async (url: string): Promise<Response> => {
         urls.push(url);

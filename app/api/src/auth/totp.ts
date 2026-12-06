@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const STEP_MS = 30_000;
@@ -49,6 +49,18 @@ export function totpCode(secret: Buffer, timeMs: number): string {
   const offset = mac[mac.length - 1]! & 15;
   const binary = mac.readUInt32BE(offset) & 0x7fffffff;
   return String(binary % 10 ** DIGITS).padStart(DIGITS, '0');
+}
+
+/** Accepts the code of the current step or one step either side. */
+export function verifyTotp(secret: Buffer, code: string, timeMs: number): boolean {
+  const given = Buffer.from(code.replace(/\s/g, ''));
+  if (given.length !== DIGITS) return false;
+  let ok = false;
+  for (const offset of [-1, 0, 1]) {
+    if (timeMs + offset * STEP_MS < 0) continue;
+    ok = timingSafeEqual(given, Buffer.from(totpCode(secret, timeMs + offset * STEP_MS))) || ok;
+  }
+  return ok;
 }
 
 export function totpUri(secret: Buffer, username: string, issuer: string): string {

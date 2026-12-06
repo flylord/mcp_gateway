@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import type { DatabaseEnv } from './database-env.js';
 import { InitialSchema1765000000000 } from './migrations/1765000000000-initial-schema.js';
+import { PasswordChangeRequired1765100000000 } from './migrations/1765100000000-password-change-required.js';
 
-export const migrations = [InitialSchema1765000000000];
+export const migrations = [InitialSchema1765000000000, PasswordChangeRequired1765100000000];
 
 export function dataSourceOptions(env: DatabaseEnv): DataSourceOptions {
   return {

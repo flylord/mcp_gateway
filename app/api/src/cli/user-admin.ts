@@ -44,7 +44,7 @@ export class UserAdmin {
   async resetPassword(username: string): Promise<string> {
     const id = await this.userId(username);
     const password = generatePassword();
-    await this.db.query('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', [
+    await this.db.query('UPDATE users SET password_hash = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL WHERE id = ?', [
       await hashPassword(password),
       id,
     ]);

@@ -1,4 +1,4 @@
-import { base32Decode, base32Encode, generateTotpSecret, totpCode, totpUri } from './totp.js';
+import { base32Decode, base32Encode, generateTotpSecret, totpCode, totpUri, verifyTotp } from './totp.js';
 
 describe('totp', () => {
   const rfcSecret = Buffer.from('12345678901234567890');
@@ -24,5 +24,14 @@ describe('totp', () => {
     const uri = new URL(text);
     expect(uri.searchParams.get('secret')).toBe('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
     expect(uri.searchParams.get('issuer')).toBe('gw.example.com');
+  });
+
+  it('verifies a code within one step either side', () => {
+    expect(verifyTotp(rfcSecret, '287082', 59_000)).toBe(true);
+    expect(verifyTotp(rfcSecret, '287082', 89_000)).toBe(true);
+    expect(verifyTotp(rfcSecret, '287082', 29_000)).toBe(true);
+    expect(verifyTotp(rfcSecret, '287082', 120_000)).toBe(false);
+    expect(verifyTotp(rfcSecret, '28708', 59_000)).toBe(false);
+    expect(verifyTotp(rfcSecret, ' 287 082 ', 59_000)).toBe(true);
   });
 });

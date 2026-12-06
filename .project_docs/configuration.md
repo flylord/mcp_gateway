@@ -12,6 +12,7 @@ Validated at startup by `loadConfig()` in `app/api/src/config/load-config.ts`, c
 - `GATEWAY_ISSUER`: required public origin. Must be https without path, query or fragment; http is accepted only for `localhost`, `127.0.0.1`, `[::1]`. Stored as the URL origin.
 - `GATEWAY_ENCRYPTION_KEY`: required, base64 of exactly 32 bytes (for per user upstream secrets).
 - `GATEWAY_JWT_SIGNING_KEY`: required, base64 of at least 32 bytes.
+- `LOGIN_LOCK_MINUTES`: optional, default 15, integer of at least 1; how long an account stays locked after 5 failed logins.
 - `UPSTREAMS_FILE`: optional path to the upstream list, default `upstreams.yaml` relative to the working directory.
 - Shared upstream secrets: any variable named by an upstream's `secret_env`.
 

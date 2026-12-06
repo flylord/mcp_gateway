@@ -1,7 +1,7 @@
 # Users and admin CLI
 
 ## Responsibility
-Admin management of gateway users, their upstream grants and their OAuth tokens. No HTTP surface yet; login, lockout counting and token issuing come with the OAuth module.
+Admin management of gateway users, their upstream grants and their OAuth tokens. Login and lockout counting live in [login.md](login.md).
 
 ## Entry points and key files
 - `app/api/src/cli/main.ts`: CLI entry. Calls `loadConfig()` (needs `.env` and `upstreams.yaml`), opens a TypeORM `DataSource`, runs one command, exits 1 with `[FAIL] <message>` on error.
@@ -15,7 +15,7 @@ Admin management of gateway users, their upstream grants and their OAuth tokens.
 Run in `app/api` as `pnpm <command>` (each builds first, then runs `dist/cli/main.js`):
 
 - `user:create <username>`: prints a temporary password and the TOTP URI. Username `^[a-z0-9][a-z0-9._-]{1,63}$`.
-- `user:reset-password <username>`: new temporary password, also clears failed logins and lock.
+- `user:reset-password <username>`: new temporary password, sets `must_change_password`, clears failed logins and lock.
 - `user:reset-totp <username>`: new TOTP secret, prints URI.
 - `user:disable <username>`: sets `disabled`, revokes the user's tokens. `user:enable <username>` clears it.
 - `user:unlock <username>`: `failed_logins = 0`, `locked_until = NULL`.
