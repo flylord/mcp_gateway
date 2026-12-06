@@ -1,0 +1,60 @@
+import { parseUpstreams } from './upstreams.js';
+
+const env = { B2B_TOKEN: 'secret' };
+
+describe('parseUpstreams', () => {
+  it('parses shared and per user upstreams', () => {
+    const yaml = `
+upstreams:
+  - name: b2b
+    url: http://localhost:3001/mcp
+    auth: { type: bearer, mode: shared, secret_env: B2B_TOKEN }
+  - name: djia-builder
+    url: https://example.com/wp-json/mcp
+    auth: { type: basic, mode: per_user }
+`;
+    expect(parseUpstreams(yaml, env)).toEqual([
+      { name: 'b2b', url: 'http://localhost:3001/mcp', auth: { type: 'bearer', mode: 'shared', secretEnv: 'B2B_TOKEN' } },
+      { name: 'djia-builder', url: 'https://example.com/wp-json/mcp', auth: { type: 'basic', mode: 'per_user' } },
+    ]);
+  });
+
+  it('rejects invalid YAML', () => {
+    expect(() => parseUpstreams('upstreams: [', env)).toThrow('upstreams.yaml: invalid YAML');
+  });
+
+  it('requires a non empty upstreams list', () => {
+    expect(() => parseUpstreams('upstreams: []', env)).toThrow('"upstreams" must be a non empty list');
+  });
+
+  it('reports every field error with its position', () => {
+    const yaml = `
+upstreams:
+  - name: Bad Name
+    url: ftp://x
+    auth: { type: oauth, mode: maybe }
+`;
+    const run = () => parseUpstreams(yaml, env);
+    expect(run).toThrow('upstreams[0].name');
+    expect(run).toThrow('upstreams[0].url');
+    expect(run).toThrow('upstreams[0].auth.type');
+    expect(run).toThrow('upstreams[0].auth.mode');
+  });
+
+  it('rejects duplicate names', () => {
+    const one = '  - { name: a, url: "https://a.test/mcp", auth: { type: bearer, mode: per_user } }\n';
+    expect(() => parseUpstreams(`upstreams:\n${one}${one}`, env)).toThrow('duplicate name "a"');
+  });
+
+  it('requires secret_env for shared mode and the variable to be set', () => {
+    const base = 'upstreams:\n  - { name: a, url: "https://a.test/mcp", auth: { type: bearer, mode: shared';
+    expect(() => parseUpstreams(`${base} } }`, env)).toThrow('upstreams[0].auth.secret_env is required');
+    expect(() => parseUpstreams(`${base}, secret_env: MISSING } }`, env)).toThrow('environment variable MISSING is not set');
+  });
+
+  it('forbids secret_env for per user mode', () => {
+    expect(() => parseUpstreams('upstreams:\n  - { name: a, url: "https://a.test/mcp", auth: { type: bearer, mode: per_user, secret_env: B2B_TOKEN } }', env)).toThrow(
+      'secret_env is only allowed with mode shared',
+    );
+  });
+});

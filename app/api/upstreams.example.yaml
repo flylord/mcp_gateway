@@ -1,0 +1,12 @@
+upstreams:
+  - name: b2b
+    url: http://localhost:3001/mcp
+    auth:
+      type: bearer
+      mode: shared
+      secret_env: B2B_TOKEN
+  - name: djia-builder
+    url: https://example.com/wp-json/djia-builder/mcp
+    auth:
+      type: basic
+      mode: per_user

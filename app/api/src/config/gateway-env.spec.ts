@@ -1,0 +1,45 @@
+import { loadGatewayEnv } from './gateway-env.js';
+
+const key = (bytes: number) => Buffer.alloc(bytes, 7).toString('base64');
+
+const valid = {
+  DATABASE_HOST: '127.0.0.1',
+  DATABASE_PORT: '3306',
+  DATABASE_NAME: 'mcp_gateway',
+  DATABASE_USER: 'mcp_gateway',
+  DATABASE_PASSWORD: 'secret',
+  GATEWAY_ISSUER: 'https://mcp.example.com',
+  GATEWAY_ENCRYPTION_KEY: key(32),
+  GATEWAY_JWT_SIGNING_KEY: key(32),
+};
+
+describe('loadGatewayEnv', () => {
+  it('parses a complete configuration', () => {
+    const env = loadGatewayEnv(valid);
+    expect(env.issuer).toBe('https://mcp.example.com');
+    expect(env.port).toBe(3000);
+    expect(env.encryptionKey).toHaveLength(32);
+    expect(env.jwtSigningKey).toHaveLength(32);
+    expect(env.database.database).toBe('mcp_gateway');
+  });
+
+  it('names every missing variable', () => {
+    expect(() => loadGatewayEnv({})).toThrow('GATEWAY_ISSUER, GATEWAY_ENCRYPTION_KEY, GATEWAY_JWT_SIGNING_KEY');
+  });
+
+  it('requires an https issuer without path, except on localhost', () => {
+    expect(() => loadGatewayEnv({ ...valid, GATEWAY_ISSUER: 'http://mcp.example.com' })).toThrow('GATEWAY_ISSUER');
+    expect(() => loadGatewayEnv({ ...valid, GATEWAY_ISSUER: 'https://mcp.example.com/x' })).toThrow('GATEWAY_ISSUER');
+    expect(loadGatewayEnv({ ...valid, GATEWAY_ISSUER: 'http://localhost:3000/' }).issuer).toBe('http://localhost:3000');
+  });
+
+  it('requires a 32 byte base64 encryption key and a signing key of at least 32 bytes', () => {
+    expect(() => loadGatewayEnv({ ...valid, GATEWAY_ENCRYPTION_KEY: key(16) })).toThrow('GATEWAY_ENCRYPTION_KEY');
+    expect(() => loadGatewayEnv({ ...valid, GATEWAY_JWT_SIGNING_KEY: key(16) })).toThrow('GATEWAY_JWT_SIGNING_KEY');
+    expect(() => loadGatewayEnv({ ...valid, GATEWAY_ENCRYPTION_KEY: 'not base64!' })).toThrow('GATEWAY_ENCRYPTION_KEY');
+  });
+
+  it('rejects an invalid PORT', () => {
+    expect(() => loadGatewayEnv({ ...valid, PORT: 'abc' })).toThrow('Invalid PORT');
+  });
+});
