@@ -1,0 +1,126 @@
+import type { DataSource } from 'typeorm';
+import { generatePassword, hashPassword } from '../auth/password.js';
+import { generateTotpSecret, totpUri } from '../auth/totp.js';
+import { seal } from '../crypto/secret-box.js';
+
+export interface UserAdminOptions {
+  encryptionKey: Buffer;
+  issuer: string;
+  upstreams: string[];
+}
+
+export interface UserSummary {
+  username: string;
+  disabled: boolean;
+  locked: boolean;
+  failedLogins: number;
+  upstreams: string[];
+  createdAt: Date;
+}
+
+const USERNAME = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+
+/** Admin operations on users, upstream grants and tokens; used by the CLI. */
+export class UserAdmin {
+  constructor(
+    private readonly db: DataSource,
+    private readonly options: UserAdminOptions,
+  ) {}
+
+  async createUser(username: string): Promise<{ password: string; totpUri: string }> {
+    if (!USERNAME.test(username)) throw new Error(`Invalid username: ${username} (lowercase letters, digits, . _ -, 2 to 64 characters)`);
+    const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
+    if (existing.length > 0) throw new Error(`User already exists: ${username}`);
+    const password = generatePassword();
+    const secret = generateTotpSecret();
+    await this.db.query('INSERT INTO users (username, password_hash, totp_secret) VALUES (?, ?, ?)', [
+      username,
+      await hashPassword(password),
+      seal(this.options.encryptionKey, secret),
+    ]);
+    return { password, totpUri: totpUri(secret, username, this.options.issuer) };
+  }
+
+  async resetPassword(username: string): Promise<string> {
+    const id = await this.userId(username);
+    const password = generatePassword();
+    await this.db.query('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', [
+      await hashPassword(password),
+      id,
+    ]);
+    return password;
+  }
+
+  async resetTotp(username: string): Promise<string> {
+    const id = await this.userId(username);
+    const secret = generateTotpSecret();
+    await this.db.query('UPDATE users SET totp_secret = ? WHERE id = ?', [seal(this.options.encryptionKey, secret), id]);
+    return totpUri(secret, username, this.options.issuer);
+  }
+
+  async disable(username: string): Promise<void> {
+    const id = await this.userId(username);
+    await this.db.query('UPDATE users SET disabled = 1 WHERE id = ?', [id]);
+    await this.revokeTokensWhere('user_id = ?', [id]);
+  }
+
+  async enable(username: string): Promise<void> {
+    await this.db.query('UPDATE users SET disabled = 0 WHERE id = ?', [await this.userId(username)]);
+  }
+
+  async unlock(username: string): Promise<void> {
+    await this.db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', [await this.userId(username)]);
+  }
+
+  async grant(username: string, upstream: string): Promise<void> {
+    if (!this.options.upstreams.includes(upstream)) throw new Error(`Unknown upstream: ${upstream}`);
+    await this.db.query('INSERT IGNORE INTO user_upstreams (user_id, upstream_name) VALUES (?, ?)', [await this.userId(username), upstream]);
+  }
+
+  /** Returns false when the grant did not exist. */
+  async revoke(username: string, upstream: string): Promise<boolean> {
+    const result = await this.db.query('DELETE FROM user_upstreams WHERE user_id = ? AND upstream_name = ?', [
+      await this.userId(username),
+      upstream,
+    ]);
+    return result.affectedRows > 0;
+  }
+
+  async list(): Promise<UserSummary[]> {
+    const rows: { id: number; username: string; disabled: number; locked: number; failed_logins: number; created_at: Date; upstreams: string | null }[] =
+      await this.db.query(`
+        SELECT u.id, u.username, u.disabled, u.failed_logins, u.created_at,
+               (u.locked_until IS NOT NULL AND u.locked_until > NOW(3)) AS locked,
+               GROUP_CONCAT(g.upstream_name ORDER BY g.upstream_name SEPARATOR ',') AS upstreams
+        FROM users u LEFT JOIN user_upstreams g ON g.user_id = u.id
+        GROUP BY u.id ORDER BY u.username`);
+    return rows.map((row) => ({
+      username: row.username,
+      disabled: Number(row.disabled) === 1,
+      locked: Number(row.locked) === 1,
+      failedLogins: row.failed_logins,
+      upstreams: row.upstreams ? row.upstreams.split(',') : [],
+      createdAt: row.created_at,
+    }));
+  }
+
+  /** Revokes refresh tokens and unused auth codes; returns the number of refresh tokens revoked. */
+  async revokeAllTokens(username?: string): Promise<number> {
+    if (username === undefined) return this.revokeTokensWhere('1 = 1', []);
+    return this.revokeTokensWhere('user_id = ?', [await this.userId(username)]);
+  }
+
+  private async revokeTokensWhere(condition: string, params: unknown[]): Promise<number> {
+    return this.db.transaction(async (manager) => {
+      const result = await manager.query(`UPDATE refresh_tokens SET revoked_at = NOW(3) WHERE revoked_at IS NULL AND ${condition}`, params);
+      await manager.query(`DELETE FROM auth_codes WHERE used_at IS NULL AND ${condition}`, params);
+      return result.affectedRows as number;
+    });
+  }
+
+  private async userId(username: string): Promise<number> {
+    const rows: { id: number }[] = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
+    if (rows.length === 0) throw new Error(`User not found: ${username}`);
+    return rows[0]!.id;
+  }
+}
