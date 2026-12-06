@@ -1,0 +1,34 @@
+# My tokens page
+
+## Responsibility
+Web page where a signed in user enters, replaces and deletes personal upstream credentials for `per_user` upstreams. A saved credential is never shown again. Reached by a standalone login (`GET /login` without `request`).
+
+## Key files
+- `app/api/src/tokens/tokens.controller.ts`: `GET /tokens`, `POST /tokens/logout`, `POST /tokens/:name`
+- `app/api/src/tokens/tokens-page.ts`: `tokensPage()` HTML, reuses `layout()` from `login/login-page.ts`
+- `app/api/src/tokens/web-sessions.ts`: `WebSessions` (in memory, 8 hour absolute TTL), `sessionCookie()`, cookie `gw_session`
+- `app/api/src/tokens/user-credentials.ts`: `UserCredentials` (`grantedUpstreams`, `statuses`, `save`, `delete`, `isActiveUser`), `CREDENTIAL_KEY_VERSION` (1)
+- Providers registered in `app/api/src/login/login.provider.ts`
+
+## Session
+- A successful standalone login (or password change after it) creates a session and redirects 302 to `/tokens`. OAuth logins (with `request`) create no session.
+- Cookie: `gw_session=<id>; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800`, `Secure` when the issuer is https.
+- Every request checks the session and that the user still exists and is not disabled; otherwise the session is dropped and the response is 302 to `/login`.
+- Forms carry a CSRF token: `LoginCsrf.token(sessionId)`. A wrong token gives 403.
+- `POST /tokens/logout` deletes the session (when the CSRF token matches), clears the cookie and redirects 303 to `/login`.
+
+## Behavior
+1. `GET /tokens` lists upstreams from `upstreams.yaml` with `auth.mode: per_user` that the user is granted in `user_upstreams`. Each shows `Not set` or `Saved, last changed <UTC time>`, a form to save or replace, and a delete button when saved.
+2. `bearer` upstreams have one `token` field; `basic` upstreams have `basic_user` and `basic_password`, stored as `user:password` (a colon in the user gives 400).
+3. `POST /tokens/:name` with `action=save` or `action=delete`. An upstream not offered to the user (not granted, shared, unknown) gives 404. Empty input gives 400 with the page re-rendered. Success redirects 303 to `/tokens`.
+4. Storage: `seal()` from `app/api/src/crypto/secret-box.ts` with `GATEWAY_ENCRYPTION_KEY`, upsert into `user_credentials` with `key_version` 1. Read by `DbUpstreamAuthorization` ([mcp-proxy.md](mcp-proxy.md)).
+
+## Headers
+Same as the login page, with CSP `form-action 'self'` added.
+
+## Known limits
+- Sessions are in memory and lost on restart.
+- No AAD binding of the ciphertext to the upstream yet; the missing credential error does not link here yet.
+
+## Tests
+`app/api/test/tokens.e2e-spec.ts`.

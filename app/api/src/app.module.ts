@@ -13,6 +13,7 @@ import { clientMetadataProviders } from './oauth/client-metadata.provider.js';
 import { DiscoveryController } from './oauth/discovery.controller.js';
 import { TokenController } from './oauth/token.controller.js';
 import { tokenProviders } from './oauth/token.provider.js';
+import { TokensController } from './tokens/tokens.controller.js';
 
 @Module({})
 export class AppModule {
@@ -20,7 +21,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [DatabaseModule.forRoot(config.env.database)],
-      controllers: [HealthController, AuthorizeController, DiscoveryController, McpController, LoginController, TokenController],
+      controllers: [HealthController, AuthorizeController, DiscoveryController, McpController, LoginController, TokenController, TokensController],
       providers: [{ provide: GATEWAY_CONFIG, useValue: config }, ...clientMetadataProviders, ...authorizeProviders, ...loginProviders, ...tokenProviders, ...mcpProviders],
     };
   }

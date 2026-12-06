@@ -4,7 +4,7 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ESCAPES[char]!);
 }
 
-function layout(title: string, body: string): string {
+export function layout(title: string, body: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,20 +28,24 @@ ${body}
 </html>`;
 }
 
-function hidden(name: string, value: string): string {
+export function hidden(name: string, value: string): string {
   return `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
 }
 
-function error(message: string | undefined): string {
+export function formError(message: string | undefined): string {
   return message === undefined ? '' : `<p class="error" role="alert">${escapeHtml(message)}</p>`;
 }
 
-export function loginForm(options: { requestId: string; csrf: string; clientName: string; upstream: string; username?: string; error?: string }): string {
+export function loginForm(options: { requestId: string; csrf: string; clientName?: string; upstream?: string; username?: string; error?: string }): string {
+  const note =
+    options.clientName !== undefined && options.upstream !== undefined
+      ? `${escapeHtml(options.clientName)} asks for access to <strong>${escapeHtml(options.upstream)}</strong>.`
+      : 'Sign in to manage your upstream tokens.';
   return layout(
     'Sign in',
     `<h1>Sign in</h1>
-<p class="note">${escapeHtml(options.clientName)} asks for access to <strong>${escapeHtml(options.upstream)}</strong>.</p>
-${error(options.error)}
+<p class="note">${note}</p>
+${formError(options.error)}
 <form method="post" action="/login">
 ${hidden('request', options.requestId)}
 ${hidden('csrf', options.csrf)}
@@ -58,7 +62,7 @@ export function passwordChangeForm(options: { ticket: string; csrf: string; minL
     'Change password',
     `<h1>Change your password</h1>
 <p class="note">Your password is temporary. Choose a new one with at least ${options.minLength} characters.</p>
-${error(options.error)}
+${formError(options.error)}
 <form method="post" action="/login/password">
 ${hidden('ticket', options.ticket)}
 ${hidden('csrf', options.csrf)}
