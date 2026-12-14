@@ -12,4 +12,3 @@ scripts/.env
 .pids/
 .logs/
 !.env.example
-upstreams.yaml

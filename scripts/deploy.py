@@ -32,7 +32,7 @@ SYNC_FILES = [
     ("api/package.json", "api/"),
     ("packages/shared/package.json", "packages/shared/"),
 ]
-PROTECTED = [".env", "upstreams.yaml"]
+PROTECTED = [".env"]
 REQUIRED_KEYS = ["REMOTE_USER", "REMOTE_HOST", "REMOTE_PATH"]
 
 

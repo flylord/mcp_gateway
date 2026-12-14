@@ -10,6 +10,7 @@ export interface UserAdminOptions {
 
 export interface UserSummary {
   username: string;
+  admin: boolean;
   disabled: boolean;
   locked: boolean;
   failedLogins: number;
@@ -26,16 +27,17 @@ export class UserAdmin {
     private readonly options: UserAdminOptions,
   ) {}
 
-  async createUser(username: string): Promise<{ password: string; totpUri: string }> {
+  async createUser(username: string, admin = false): Promise<{ password: string; totpUri: string }> {
     if (!USERNAME.test(username)) throw new Error(`Invalid username: ${username} (lowercase letters, digits, . _ -, 2 to 64 characters)`);
     const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
     if (existing.length > 0) throw new Error(`User already exists: ${username}`);
     const password = generatePassword();
     const secret = generateTotpSecret();
-    await this.db.query('INSERT INTO users (username, password_hash, totp_secret) VALUES (?, ?, ?)', [
+    await this.db.query('INSERT INTO users (username, password_hash, totp_secret, is_admin) VALUES (?, ?, ?, ?)', [
       username,
       await hashPassword(password),
       seal(this.options.encryptionKey, secret),
+      admin ? 1 : 0,
     ]);
     return { password, totpUri: totpUri(secret, username, this.options.issuer) };
   }
@@ -85,16 +87,21 @@ export class UserAdmin {
     return result.affectedRows > 0;
   }
 
+  async setAdmin(username: string, admin: boolean): Promise<void> {
+    await this.db.query('UPDATE users SET is_admin = ? WHERE id = ?', [admin ? 1 : 0, await this.userId(username)]);
+  }
+
   async list(): Promise<UserSummary[]> {
-    const rows: { id: number; username: string; disabled: number; locked: number; failed_logins: number; created_at: Date; upstreams: string | null }[] =
+    const rows: { id: number; username: string; is_admin: number; disabled: number; locked: number; failed_logins: number; created_at: Date; upstreams: string | null }[] =
       await this.db.query(`
-        SELECT u.id, u.username, u.disabled, u.failed_logins, u.created_at,
+        SELECT u.id, u.username, u.is_admin, u.disabled, u.failed_logins, u.created_at,
                (u.locked_until IS NOT NULL AND u.locked_until > NOW(3)) AS locked,
                GROUP_CONCAT(g.upstream_name ORDER BY g.upstream_name SEPARATOR ',') AS upstreams
         FROM users u LEFT JOIN user_upstreams g ON g.user_id = u.id
         GROUP BY u.id ORDER BY u.username`);
     return rows.map((row) => ({
       username: row.username,
+      admin: Number(row.is_admin) === 1,
       disabled: Number(row.disabled) === 1,
       locked: Number(row.locked) === 1,
       failedLogins: row.failed_logins,

@@ -129,4 +129,11 @@ describeDb('UserAdmin on MariaDB', () => {
     expect(await admin.revokeAllTokens('alice')).toBe(0);
     expect(await admin.revokeAllTokens()).toBe(1);
   });
+
+  it('creates an admin and toggles the admin flag', async () => {
+    await admin.createUser('boss', true);
+    expect((await admin.list()).find((u) => u.username === 'boss')!.admin).toBe(true);
+    await admin.setAdmin('boss', false);
+    expect((await admin.list()).find((u) => u.username === 'boss')!.admin).toBe(false);
+  });
 });

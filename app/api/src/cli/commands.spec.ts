@@ -20,9 +20,10 @@ function fakeAdmin() {
     grant: fn(async (..._: unknown[]) => undefined),
     revoke: fn(async (..._: unknown[]) => false),
     list: fn(async (..._: unknown[]) => [
-      { username: 'alice', disabled: false, locked: true, failedLogins: 5, upstreams: ['b2b'], createdAt: new Date('2026-01-02T03:04:05Z') },
+      { username: 'alice', admin: true, disabled: false, locked: true, failedLogins: 5, upstreams: ['b2b'], createdAt: new Date('2026-01-02T03:04:05Z') },
     ]),
     revokeAllTokens: fn(async (..._: unknown[]) => 3),
+    setAdmin: fn(async (..._: unknown[]) => undefined),
   };
 }
 
@@ -36,7 +37,7 @@ async function run(args: string[]) {
 describe('runCommand', () => {
   it('creates a user and prints password and TOTP URI', async () => {
     const { admin, out } = await run(['user:create', 'alice']);
-    expect(admin.createUser.calls).toContainEqual(['alice']);
+    expect(admin.createUser.calls).toContainEqual(['alice', false]);
     expect(out).toContain('pw');
     expect(out).toContain('otpauth://x');
   });
@@ -66,5 +67,26 @@ describe('runCommand', () => {
     await expect(run(['user:create'])).rejects.toThrow('Usage: user:create <username>');
     await expect(run(['user:grant', 'alice'])).rejects.toThrow('Usage: user:grant <username> <upstream>');
     await expect(run(['nope'])).rejects.toThrow('Unknown command: nope');
+  });
+
+  it('creates an admin with --admin', async () => {
+    const { admin } = await run(['user:create', 'alice', '--admin']);
+    expect(admin.createUser.calls).toContainEqual(['alice', true]);
+  });
+
+  it('rejects an unknown flag', async () => {
+    await expect(run(['user:create', 'alice', '--root'])).rejects.toThrow('Usage: user:create <username> [--admin]');
+  });
+
+  it('sets and clears the admin flag', async () => {
+    const on = await run(['user:set-admin', 'alice', '1']);
+    expect(on.admin.setAdmin.calls).toContainEqual(['alice', true]);
+    const off = await run(['user:set-admin', 'alice', '0']);
+    expect(off.admin.setAdmin.calls).toContainEqual(['alice', false]);
+    await expect(run(['user:set-admin', 'alice', 'yes'])).rejects.toThrow('Usage: user:set-admin <username> <0|1>');
+  });
+
+  it('shows the admin flag in the list', async () => {
+    expect((await run(['user:list'])).out).toContain('alice\tactive, admin, locked');
   });
 });
