@@ -34,7 +34,7 @@ function setup(granted: string[] = ['b2b'], now = { t: 1_000_000 }): { service: 
   const grants: UpstreamGrants = { isAllowed: async (_userId, upstream) => granted.includes(upstream) };
   const pending = new PendingAuthorizations({ now: () => now.t });
   const codes = new InMemoryAuthCodeStore({ now: () => now.t });
-  const service = new AuthorizationService({ issuer, upstreams: ['b2b', 'pm'] }, resolver, pending, grants, codes);
+  const service = new AuthorizationService({ issuer, upstreams: { list: async () => [{ name: 'b2b' }, { name: 'pm' }] } }, resolver, pending, grants, codes);
   return { service, codes, now };
 }
 

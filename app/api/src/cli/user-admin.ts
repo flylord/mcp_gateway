@@ -6,7 +6,6 @@ import { seal } from '../crypto/secret-box.js';
 export interface UserAdminOptions {
   encryptionKey: Buffer;
   issuer: string;
-  upstreams: string[];
 }
 
 export interface UserSummary {
@@ -73,7 +72,7 @@ export class UserAdmin {
   }
 
   async grant(username: string, upstream: string): Promise<void> {
-    if (!this.options.upstreams.includes(upstream)) throw new Error(`Unknown upstream: ${upstream}`);
+    if ((await this.db.query('SELECT 1 FROM upstreams WHERE name = ?', [upstream])).length === 0) throw new Error(`Unknown upstream: ${upstream}`);
     await this.db.query('INSERT IGNORE INTO user_upstreams (user_id, upstream_name) VALUES (?, ?)', [await this.userId(username), upstream]);
   }
 

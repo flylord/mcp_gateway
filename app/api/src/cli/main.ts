@@ -11,7 +11,6 @@ try {
     const admin = new UserAdmin(db, {
       encryptionKey: config.env.encryptionKey,
       issuer: config.env.issuer,
-      upstreams: config.upstreams.map((u) => u.name),
     });
     await runCommand(admin, process.argv.slice(2), (line) => console.log(line));
   } finally {

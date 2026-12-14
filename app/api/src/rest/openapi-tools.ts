@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import { parse } from 'yaml';
 import type { Upstream } from '../config/upstreams.js';
@@ -20,19 +19,23 @@ function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Reads an OpenAPI 3.0 or 3.1 document (JSON or YAML) from a file path or an http(s) URL. */
+/** Checks that a parsed document is OpenAPI 3.0 or 3.1. */
+export function checkOpenApiDocument(doc: unknown, location: string): Json {
+  if (!isObject(doc) || typeof doc.openapi !== 'string' || !/^3\.[01]\./.test(doc.openapi)) {
+    throw new Error(`OpenAPI spec ${location}: only OpenAPI 3.0 and 3.1 are supported`);
+  }
+  return doc;
+}
+
+/** Reads an OpenAPI 3.0 or 3.1 document (JSON or YAML) from an http(s) URL. */
 export async function loadOpenApiSpec(location: string, timeoutMs: number): Promise<Json> {
   let text: string;
   try {
-    if (/^https?:\/\//.test(location)) {
-      const response = await fetch(location, { signal: AbortSignal.timeout(timeoutMs) });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      text = await response.text();
-    } else {
-      text = await readFile(location, 'utf8');
+    const response = await fetch(location, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
     }
+    text = await response.text();
   } catch (error) {
     throw new Error(`cannot read OpenAPI spec ${location}: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -42,10 +45,7 @@ export async function loadOpenApiSpec(location: string, timeoutMs: number): Prom
   } catch (error) {
     throw new Error(`OpenAPI spec ${location} is not valid JSON or YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (!isObject(doc) || typeof doc.openapi !== 'string' || !/^3\.[01]\./.test(doc.openapi)) {
-    throw new Error(`OpenAPI spec ${location}: only OpenAPI 3.0 and 3.1 are supported`);
-  }
-  return doc;
+  return checkOpenApiDocument(doc, location);
 }
 
 function pointer(spec: Json, ref: string): unknown {
@@ -237,28 +237,13 @@ export function buildOpenApiTools(upstream: Upstream, spec: Json, options: RestC
   });
 }
 
-/** Tool source for rest upstreams with an `openapi` block; specs are loaded once at startup. */
+/** Tool source for rest upstreams with an `openapi` block; a spec URL is fetched when the registry builds the upstream. */
 export class OpenApiToolSource implements RestToolSource {
-  private constructor(
-    private readonly specs: Map<string, Json>,
-    private readonly options: RestCallOptions,
-  ) {}
+  constructor(private readonly options: RestCallOptions) {}
 
-  static async load(upstreams: Upstream[], options: RestCallOptions): Promise<OpenApiToolSource> {
-    const specs = new Map<string, Json>();
-    for (const upstream of upstreams) {
-      if (upstream.type === 'rest' && upstream.openapi !== undefined) {
-        specs.set(upstream.name, await loadOpenApiSpec(upstream.openapi.spec, options.timeoutMs));
-      }
-    }
-    return new OpenApiToolSource(specs, options);
-  }
-
-  tools(upstream: Upstream): RestTool[] | undefined {
-    const spec = this.specs.get(upstream.name);
-    if (spec === undefined) {
-      return undefined;
-    }
-    return buildOpenApiTools(upstream, spec, this.options);
+  async tools(upstream: Upstream): Promise<RestTool[] | undefined> {
+    if (upstream.type !== 'rest' || upstream.openapi === undefined) return undefined;
+    const { spec } = upstream.openapi;
+    return buildOpenApiTools(upstream, typeof spec === 'string' ? await loadOpenApiSpec(spec, this.options.timeoutMs) : checkOpenApiDocument(spec, 'inline'), this.options);
   }
 }

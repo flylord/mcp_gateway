@@ -17,29 +17,49 @@ export interface RestTool {
 
 /** Supplies tools for a rest upstream (OpenAPI, hand written YAML); undefined when the upstream is not its kind. */
 export interface RestToolSource {
-  tools(upstream: Upstream): RestTool[] | undefined;
+  tools(upstream: Upstream): Promise<RestTool[] | undefined> | RestTool[] | undefined;
 }
 
-/** Tools of every rest upstream, built once at startup from the configured sources. */
-export class RestToolRegistry {
-  private readonly byUpstream = new Map<string, Map<string, RestTool>>();
+interface Entry {
+  updatedAt: number;
+  tools: Promise<Map<string, RestTool>>;
+}
 
-  constructor(upstreams: Upstream[], sources: RestToolSource[]) {
-    for (const upstream of upstreams.filter((u) => u.type === 'rest')) {
-      const tools = new Map<string, RestTool>();
-      for (const tool of sources.flatMap((s) => s.tools(upstream) ?? [])) {
+/** Tools of each rest upstream, built on first use and rebuilt when the upstream's updatedAt changes. */
+export class RestToolRegistry {
+  private readonly byUpstream = new Map<string, Entry>();
+
+  constructor(private readonly sources: RestToolSource[]) {}
+
+  async tools(upstream: Upstream): Promise<RestTool[]> {
+    return [...(await this.load(upstream)).values()];
+  }
+
+  async tool(upstream: Upstream, name: string): Promise<RestTool | undefined> {
+    return (await this.load(upstream)).get(name);
+  }
+
+  private load(upstream: Upstream): Promise<Map<string, RestTool>> {
+    const cached = this.byUpstream.get(upstream.name);
+    if (cached !== undefined && cached.updatedAt === upstream.updatedAt.getTime()) return cached.tools;
+    const tools = this.build(upstream);
+    const entry = { updatedAt: upstream.updatedAt.getTime(), tools };
+    this.byUpstream.set(upstream.name, entry);
+    tools.catch(() => {
+      if (this.byUpstream.get(upstream.name) === entry) this.byUpstream.delete(upstream.name);
+    });
+    return tools;
+  }
+
+  private async build(upstream: Upstream): Promise<Map<string, RestTool>> {
+    const tools = new Map<string, RestTool>();
+    if (upstream.type !== 'rest') return tools;
+    for (const source of this.sources) {
+      for (const tool of (await source.tools(upstream)) ?? []) {
         if (tools.has(tool.definition.name)) throw new Error(`${upstream.name}: duplicate tool name "${tool.definition.name}"`);
         tools.set(tool.definition.name, tool);
       }
-      this.byUpstream.set(upstream.name, tools);
     }
-  }
-
-  tools(upstream: string): RestTool[] {
-    return [...(this.byUpstream.get(upstream)?.values() ?? [])];
-  }
-
-  tool(upstream: string, name: string): RestTool | undefined {
-    return this.byUpstream.get(upstream)?.get(name);
+    return tools;
   }
 }

@@ -45,7 +45,7 @@ describeDb('/mcp/<name> proxy', () => {
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer, upstreams: names });
+    const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer });
     await admin.createUser('alice');
     for (const name of names) await admin.grant('alice', name);
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;

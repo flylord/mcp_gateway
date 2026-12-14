@@ -34,7 +34,9 @@ describeDb('UserAdmin on MariaDB', () => {
     await runMigrations(env);
     db = createDataSource(env);
     await db.initialize();
-    admin = new UserAdmin(db, { encryptionKey: key, issuer: 'https://gw.example.com', upstreams: ['b2b', 'ponude'] });
+    admin = new UserAdmin(db, { encryptionKey: key, issuer: 'https://gw.example.com' });
+    await db.query('DELETE FROM upstreams');
+    await db.query(`INSERT INTO upstreams (name, url, auth_type, auth_mode) VALUES ('b2b', 'http://localhost/mcp', 'bearer', 'per_user'), ('ponude', 'http://localhost/mcp', 'bearer', 'per_user')`);
   });
 
   beforeEach(async () => {

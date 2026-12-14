@@ -22,9 +22,9 @@ export class RestMcpServer {
     }
     const abort = new AbortController();
     const server = new Server({ name: upstream.name, version: '0.0.0' }, { capabilities: { tools: {} } });
-    server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: this.registry.tools(upstream.name).map((t) => t.definition) }));
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: (await this.registry.tools(upstream)).map((t) => t.definition) }));
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
-      const tool = this.registry.tool(upstream.name, request.params.name);
+      const tool = await this.registry.tool(upstream, request.params.name);
       if (tool === undefined) return toolError(`Unknown tool "${request.params.name}"`);
       try {
         return await tool.call(request.params.arguments ?? {}, { upstream, credential, signal: abort.signal });

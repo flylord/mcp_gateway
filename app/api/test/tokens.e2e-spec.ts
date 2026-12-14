@@ -28,18 +28,18 @@ describeDb('my tokens page', () => {
 
   beforeAll(async () => {
     upstream = await startFakeMcpServer({ sessions: true, requiredAuthorization: 'Bearer secret-one' });
-    config = await testConfig(issuer, ['b2b', 'djia', 'ponude', 'shared', 'keyed'], { b2b: upstream.url });
-    config.upstreams = config.upstreams.map((u) => {
-      if (u.name === 'djia') return { ...u, auth: { type: 'basic', mode: 'per_user' } };
-      if (u.name === 'keyed') return { ...u, auth: { type: 'api_key', header: 'X-Api-Key', mode: 'per_user' } };
-      if (u.name === 'shared') return { ...u, auth: { type: 'bearer', mode: 'shared', secretEnv: 'SHARED_SECRET' } };
-      return u;
-    });
+    config = await testConfig(issuer, [
+      { name: 'b2b', url: upstream.url },
+      { name: 'djia', auth_type: 'basic' },
+      'ponude',
+      { name: 'shared', auth_mode: 'shared', secret: 'shared-secret' },
+      { name: 'keyed', auth_type: 'api_key', auth_header: 'X-Api-Key' },
+    ]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
     db = app.get(DataSource);
-    admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['b2b', 'djia', 'ponude', 'shared', 'keyed'] });
+    admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
   });
 
   beforeEach(async () => {

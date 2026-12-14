@@ -5,25 +5,28 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app-setup.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
-import type { Upstream } from '../src/config/upstreams.js';
 import { sealCredential } from '../src/crypto/credential-box.js';
+import { seal } from '../src/crypto/secret-box.js';
+import { randomBytes } from 'node:crypto';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, type UpstreamSeed } from './support/test-config.js';
 
 const issuer = 'https://gw.example.com';
 const accept = 'application/json, text/event-stream';
 const call = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'echo', arguments: { text: 'hi' } } };
 const basic = (pair: string) => `Basic ${Buffer.from(pair).toString('base64')}`;
 
-const auths: Record<string, Upstream['auth']> = {
-  shared_bearer: { type: 'bearer', mode: 'shared', secretEnv: 'TEST_SHARED_BEARER' },
-  shared_basic: { type: 'basic', mode: 'shared', secretEnv: 'TEST_SHARED_BASIC' },
-  user_bearer: { type: 'bearer', mode: 'per_user' },
-  user_basic: { type: 'basic', mode: 'per_user' },
-  user_missing: { type: 'bearer', mode: 'per_user' },
-  shared_key: { type: 'api_key', header: 'X-Api-Key', mode: 'shared', secretEnv: 'TEST_SHARED_KEY' },
-  user_key: { type: 'api_key', header: 'X-Api-Key', mode: 'per_user' },
+const auths: Record<string, Omit<UpstreamSeed, 'name'>> = {
+  shared_bearer: { auth_type: 'bearer', auth_mode: 'shared', secret: 'shared-token' },
+  shared_basic: { auth_type: 'basic', auth_mode: 'shared', secret: 'wpadmin:abcd efgh ijkl' },
+  user_bearer: { auth_type: 'bearer', auth_mode: 'per_user' },
+  user_basic: { auth_type: 'basic', auth_mode: 'per_user' },
+  user_missing: { auth_type: 'bearer', auth_mode: 'per_user' },
+  shared_key: { auth_type: 'api_key', auth_header: 'X-Api-Key', auth_mode: 'shared', secret: 'shared-key' },
+  user_key: { auth_type: 'api_key', auth_header: 'X-Api-Key', auth_mode: 'per_user' },
+  shared_wrong_key: { auth_type: 'bearer', auth_mode: 'shared', secret: 'unused' },
+  removed: { auth_type: 'bearer', auth_mode: 'shared', secret: 'shared-token' },
 };
 const names = Object.keys(auths);
 
@@ -38,15 +41,14 @@ describeDb('upstream credential injection', () => {
     process.env.TEST_SHARED_BASIC = 'wpadmin:abcd efgh ijkl';
     process.env.TEST_SHARED_KEY = 'shared-key';
     for (const name of names) servers[name] = await startFakeMcpServer({ sessions: false });
-    const config = await testConfig(issuer, names, Object.fromEntries(names.map((n) => [n, servers[n]!.url])));
-    config.upstreams = config.upstreams.map((u) => ({ ...u, auth: auths[u.name]! }));
+    const config = await testConfig(issuer, names.map((name) => ({ name, url: servers[name]!.url, ...auths[name] })));
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     configureApp(app, config.env);
     await app.init();
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: names });
+    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await admin.createUser('alice');
     for (const name of names) await admin.grant('alice', name);
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
@@ -129,5 +131,20 @@ describeDb('upstream credential injection', () => {
     const response = await post('shared_bearer', big);
     expect(response.status).toBe(200);
     expect(response.body.result.content[0].text).toHaveLength(500_000);
+  });
+
+  it('answers a shared secret sealed with another key as missing, without calling the upstream', async () => {
+    await db.query("UPDATE upstreams SET secret = ? WHERE name = 'shared_wrong_key'", [seal(randomBytes(32), Buffer.from('x'))]);
+    const response = await post('shared_wrong_key');
+    expect(response.status).toBe(200);
+    expect(response.body.result.isError).toBe(true);
+    expect(servers.shared_wrong_key!.requests).toHaveLength(0);
+  });
+
+  it('returns 404 once the upstream is deleted and drops its grants', async () => {
+    expect((await post('removed')).status).toBe(200);
+    await db.query("DELETE FROM upstreams WHERE name = 'removed'");
+    expect((await post('removed')).status).toBe(404);
+    expect(await db.query("SELECT 1 FROM user_upstreams WHERE upstream_name = 'removed'")).toHaveLength(0);
   });
 });

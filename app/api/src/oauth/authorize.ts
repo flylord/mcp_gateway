@@ -50,7 +50,7 @@ function single(params: Record<string, unknown>, name: string): string | undefin
 /** Authorization endpoint logic; login code calls complete() once the user is authenticated. */
 export class AuthorizationService {
   constructor(
-    private readonly options: { issuer: string; upstreams: string[] },
+    private readonly options: { issuer: string; upstreams: { list(): Promise<{ name: string }[]> } },
     private readonly clients: ClientMetadataResolver,
     private readonly pendingRequests: PendingAuthorizations,
     private readonly grants: UpstreamGrants,
@@ -75,7 +75,8 @@ export class AuthorizationService {
     let state: string | undefined;
     try {
       state = single(params, 'state');
-      const request = this.validate(params, { clientId, clientName, redirectUri });
+      const names = (await this.options.upstreams.list()).map((u) => u.name);
+      const request = this.validate(params, { clientId, clientName, redirectUri }, names);
       const requestId = this.pendingRequests.create(request);
       return { kind: 'login', requestId, location: `${this.options.issuer}/login?request=${requestId}` };
     } catch (err) {
@@ -114,6 +115,7 @@ export class AuthorizationService {
   private validate(
     params: Record<string, unknown>,
     client: { clientId: string; clientName: string | undefined; redirectUri: string },
+    upstreams: string[],
   ): AuthorizationRequest {
     if (single(params, 'response_type') !== 'code') {
       throw new RedirectError('unsupported_response_type', 'response_type must be code');
@@ -131,7 +133,7 @@ export class AuthorizationService {
     }
     const scope = single(params, 'scope');
     const resource = single(params, 'resource');
-    const upstream = this.options.upstreams.find((name) => resourceUrl(this.options.issuer, name) === resource);
+    const upstream = upstreams.find((name) => resourceUrl(this.options.issuer, name) === resource);
     if (resource === undefined || upstream === undefined) {
       throw new RedirectError('invalid_target', 'resource must be a /mcp/<name> URL of this gateway');
     }

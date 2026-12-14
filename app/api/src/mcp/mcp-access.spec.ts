@@ -1,4 +1,5 @@
 import { InvalidAccessToken, type AccessTokenClaims } from '../oauth/access-tokens.js';
+import type { Upstream } from '../config/upstreams.js';
 import { McpAccess } from './mcp-access.js';
 
 const issuer = 'https://gw.example.com';
@@ -11,7 +12,8 @@ function access(grants: Record<number, string[]> = { 1: ['b2b'] }) {
     },
   };
   const upstreamGrants = { isAllowed: async (userId: number, upstream: string) => (grants[userId] ?? []).includes(upstream) };
-  return new McpAccess(issuer, ['b2b', 'ponude'], verifier, upstreamGrants);
+  const upstreams = { get: async (name: string) => (['b2b', 'ponude'].includes(name) ? ({ name } as Upstream) : undefined) };
+  return new McpAccess(issuer, upstreams, verifier, upstreamGrants);
 }
 
 describe('McpAccess', () => {

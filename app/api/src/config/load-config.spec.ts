@@ -1,6 +1,3 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { ConfigError, loadConfig } from './load-config.js';
 
 const env = {
@@ -15,27 +12,11 @@ const env = {
 };
 
 describe('loadConfig', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'gw-config-'));
-  const file = join(dir, 'upstreams.yaml');
-  writeFileSync(file, 'upstreams:\n  - { name: a, url: "https://a.test/mcp", auth: { type: bearer, mode: per_user } }\n');
-
-  it('loads env and the upstreams file', () => {
-    const config = loadConfig({ ...env, UPSTREAMS_FILE: file });
-    expect(config.upstreams.map((u) => u.name)).toEqual(['a']);
+  it('loads env', () => {
+    expect(loadConfig(env).env.issuer).toBe('https://mcp.example.com');
   });
 
-  it('reports a missing upstreams file', () => {
-    expect(() => loadConfig({ ...env, UPSTREAMS_FILE: join(dir, 'missing.yaml') })).toThrow(ConfigError);
-    expect(() => loadConfig({ ...env, UPSTREAMS_FILE: join(dir, 'missing.yaml') })).toThrow('cannot read');
-  });
-
-  it('collects env and upstream errors together', () => {
-    try {
-      loadConfig({ UPSTREAMS_FILE: join(dir, 'missing.yaml') });
-      throw new Error('expected failure');
-    } catch (error) {
-      expect(error).toBeInstanceOf(ConfigError);
-      expect((error as ConfigError).problems).toHaveLength(2);
-    }
+  it('reports env problems as ConfigError', () => {
+    expect(() => loadConfig({})).toThrow(ConfigError);
   });
 });

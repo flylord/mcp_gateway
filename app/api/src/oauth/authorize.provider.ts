@@ -2,6 +2,7 @@ import type { Provider } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
+import { UpstreamStore } from '../config/upstream-store.js';
 import { AUTH_CODE_STORE, type AuthCodeStore, DbAuthCodeStore } from './auth-codes.js';
 import { AuthorizationService, UPSTREAM_GRANTS, type UpstreamGrants } from './authorize.js';
 import { ClientMetadataResolver } from './client-metadata.js';
@@ -20,14 +21,15 @@ export const authorizeProviders: Provider[] = [
       pending: PendingAuthorizations,
       grants: UpstreamGrants,
       codes: AuthCodeStore,
+      upstreams: UpstreamStore,
     ): AuthorizationService =>
       new AuthorizationService(
-        { issuer: config.env.issuer, upstreams: config.upstreams.map((u) => u.name) },
+        { issuer: config.env.issuer, upstreams },
         clients,
         pending,
         grants,
         codes,
       ),
-    inject: [GATEWAY_CONFIG, ClientMetadataResolver, PendingAuthorizations, UPSTREAM_GRANTS, AUTH_CODE_STORE],
+    inject: [GATEWAY_CONFIG, ClientMetadataResolver, PendingAuthorizations, UPSTREAM_GRANTS, AUTH_CODE_STORE, UpstreamStore],
   },
 ];

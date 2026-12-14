@@ -7,7 +7,6 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app-setup.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
-import { parseUpstreams } from '../src/config/upstreams.js';
 import { sealCredential } from '../src/crypto/credential-box.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { describeDb, testConfig } from './support/test-config.js';
@@ -35,34 +34,28 @@ describeDb('hand written YAML tools with an API key', () => {
       });
     });
     await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
-    const yaml = `
-upstreams:
-  - name: notes
-    type: rest
-    url: http://127.0.0.1:${(api.address() as AddressInfo).port}/v1
-    auth: { type: api_key, header: X-Api-Key, mode: per_user }
-    tools:
-      - name: get_note
-        description: Reads one note
-        method: GET
-        path: /notes/{id}
-        parameters:
-          - { name: id, in: path, type: integer }
-      - name: add_note
-        method: POST
-        path: /notes
-        parameters:
-          - { name: text, in: body, required: true }
-`;
-    const config = await testConfig(issuer);
-    config.upstreams = parseUpstreams(yaml, {});
+    const config = await testConfig(issuer, [
+      {
+        name: 'notes',
+        type: 'rest',
+        url: `http://127.0.0.1:${(api.address() as AddressInfo).port}/v1`,
+        auth_type: 'api_key',
+        auth_header: 'X-Api-Key',
+        rest_config: {
+          tools: [
+            { name: 'get_note', description: 'Reads one note', method: 'GET', path: '/notes/{id}', parameters: [{ name: 'id', in: 'path', type: 'integer' }] },
+            { name: 'add_note', method: 'POST', path: '/notes', parameters: [{ name: 'text', in: 'body', required: true }] },
+          ],
+        },
+      },
+    ]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     configureApp(app, config.env);
     await app.init();
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['notes'] });
+    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await admin.createUser('alice');
     await admin.grant('alice', 'notes');
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
@@ -97,5 +90,14 @@ upstreams:
   it('returns an API error as a tool error with the status', async () => {
     const response = await post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_note', arguments: { id: 404 } } });
     expect(response.body.result).toEqual({ isError: true, content: [{ type: 'text', text: 'HTTP 404 Not Found: {"error":"no such note"}' }] });
+  });
+
+  it('serves an edited tool list on the next request without a restart', async () => {
+    await db.query(
+      "UPDATE upstreams SET rest_config = ?, updated_at = NOW(3) + INTERVAL 1 SECOND WHERE name = 'notes'",
+      [JSON.stringify({ tools: [{ name: 'list_notes', method: 'GET', path: '/notes' }] })],
+    );
+    const response = await post({ jsonrpc: '2.0', id: 4, method: 'tools/list' });
+    expect(response.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['list_notes']);
   });
 });

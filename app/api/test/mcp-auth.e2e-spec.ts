@@ -24,7 +24,7 @@ describeDb('/mcp/<name> access', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     db = app.get(DataSource);
-    admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer, upstreams: ['b2b', 'ponude'] });
+    admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer });
   });
 
   beforeEach(async () => {

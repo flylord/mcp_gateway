@@ -24,11 +24,11 @@ describeDb('audit log', () => {
   beforeAll(async () => {
     process.env.TEST_AUDIT_BEARER = 'upstream-secret-token';
     server = await startFakeMcpServer({ sessions: false, requiredAuthorization: 'Bearer upstream-secret-token' });
-    const config = await testConfig(issuer, ['up', 'nocred', 'down'], { up: server.url, nocred: server.url, down: 'http://127.0.0.1:1/mcp' });
-    config.upstreams = config.upstreams.map((u) => ({
-      ...u,
-      auth: u.name === 'nocred' ? { type: 'bearer', mode: 'per_user' } : { type: 'bearer', mode: 'shared', secretEnv: 'TEST_AUDIT_BEARER' },
-    })) as typeof config.upstreams;
+    const config = await testConfig(issuer, [
+      { name: 'up', url: server.url, auth_mode: 'shared', secret: 'upstream-secret-token' },
+      { name: 'nocred', url: server.url },
+      { name: 'down', url: 'http://127.0.0.1:1/mcp', auth_mode: 'shared', secret: 'upstream-secret-token' },
+    ]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     configureApp(app, config.env);
@@ -36,7 +36,7 @@ describeDb('audit log', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM audit_log');
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['up', 'nocred', 'down'] });
+    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await admin.createUser('alice');
     for (const name of ['up', 'nocred', 'down']) await admin.grant('alice', name);
     userId = (await db.query('SELECT id FROM users WHERE username = ?', ['alice']))[0].id;

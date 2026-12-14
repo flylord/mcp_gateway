@@ -1,14 +1,18 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { parse } from 'yaml';
 import type { Upstream } from '../config/upstreams.js';
 import { buildOpenApiTools, loadOpenApiSpec, OpenApiToolSource } from './openapi-tools.js';
 
 const fixture = resolve(process.cwd(), 'test/fixtures/openapi-pets.yaml');
 const options = { timeoutMs: 2000, maxResponseBytes: 10_000 };
 
+const updatedAt = new Date('2026-12-14T10:00:00Z');
+
 function upstream(url: string, operations: string[], descriptions: Record<string, string> = {}): Upstream {
-  return { name: 'pets', type: 'rest', url, auth: { type: 'bearer', mode: 'shared', secretEnv: 'X' }, openapi: { spec: fixture, operations, descriptions } };
+  return { name: 'pets', type: 'rest', url, auth: { type: 'bearer', mode: 'shared' }, openapi: { spec: `${url}/pets.yaml`, operations, descriptions }, updatedAt };
 }
 
 describe('OpenAPI tools', () => {
@@ -24,6 +28,10 @@ describe('OpenAPI tools', () => {
       });
       req.on('end', () => {
         seen.push({ method: req.method, url: req.url, body, trace: req.headers['x-trace'] as string | undefined });
+        if (req.url === '/pets.yaml') {
+          res.end(readFileSync(fixture, 'utf8'));
+          return;
+        }
         if (req.url === '/openapi.yaml') {
           res.end('openapi: 3.1.0\ninfo: { title: t, version: "1" }\npaths: {}\n');
           return;
@@ -46,7 +54,7 @@ describe('OpenAPI tools', () => {
   });
 
   it('exposes only allowed operations with schemas, descriptions and readOnlyHint', async () => {
-    const spec = await loadOpenApiSpec(fixture, 1000);
+    const spec = await loadOpenApiSpec(`${base}/pets.yaml`, 1000);
     const tools = buildOpenApiTools(upstream(`${base}/api`, ['listPets', 'getPet', 'createPet'], { getPet: 'Fetch one pet by id' }), spec, options);
     expect(tools.map((t) => t.definition.name)).toEqual(['listPets', 'getPet', 'createPet']);
     const [list, get, create] = tools.map((t) => t.definition);
@@ -74,7 +82,8 @@ describe('OpenAPI tools', () => {
   });
 
   it('calls the API with arguments split by location', async () => {
-    const spec = await loadOpenApiSpec(fixture, 1000);
+    const spec = await loadOpenApiSpec(`${base}/pets.yaml`, 1000);
+    seen.length = 0;
     const [list, get, create] = buildOpenApiTools(upstream(`${base}/api`, ['listPets', 'getPet', 'createPet']), spec, options);
     const ctx = { upstream: upstream(`${base}/api`, []), credential: { name: 'Authorization', value: 'Bearer k' }, signal: new AbortController().signal };
 
@@ -86,21 +95,26 @@ describe('OpenAPI tools', () => {
   });
 
   it('rejects an allowed operation that the spec lacks', async () => {
-    const spec = await loadOpenApiSpec(fixture, 1000);
+    const spec = await loadOpenApiSpec(`${base}/pets.yaml`, 1000);
     expect(() => buildOpenApiTools(upstream(base, ['nope']), spec, options)).toThrow('pets: operation nope is not in the OpenAPI spec');
   });
 
   it('loads a spec from a URL and rejects other versions', async () => {
     expect((await loadOpenApiSpec(`${base}/openapi.yaml`, 1000)).openapi).toBe('3.1.0');
     await expect(loadOpenApiSpec(`${base}/api/pets`, 1000)).rejects.toThrow('only OpenAPI 3.0 and 3.1 are supported');
-    await expect(loadOpenApiSpec('/no/such/file.yaml', 1000)).rejects.toThrow('cannot read OpenAPI spec /no/such/file.yaml');
+    await expect(loadOpenApiSpec(`${base}/api/pets/missing`, 1000)).rejects.toThrow(`cannot read OpenAPI spec ${base}/api/pets/missing: HTTP 404`);
   });
 
   it('source answers only for upstreams with an openapi block', async () => {
     const withSpec = upstream(base, ['deletePet']);
-    const plain: Upstream = { name: 'plain', type: 'rest', url: base, auth: { type: 'bearer', mode: 'per_user' } };
-    const source = await OpenApiToolSource.load([withSpec, plain], options);
-    expect(source.tools(withSpec)!.map((t) => t.definition.name)).toEqual(['deletePet']);
-    expect(source.tools(plain)).toBeUndefined();
+    const plain: Upstream = { name: 'plain', type: 'rest', url: base, auth: { type: 'bearer', mode: 'per_user' }, updatedAt };
+    const source = new OpenApiToolSource(options);
+    expect((await source.tools(withSpec))!.map((t) => t.definition.name)).toEqual(['deletePet']);
+    expect(await source.tools(plain)).toBeUndefined();
+  });
+
+  it('source accepts an inline spec', async () => {
+    const inline = { ...upstream(base, ['deletePet']), openapi: { spec: parse(readFileSync(fixture, 'utf8')) as Record<string, unknown>, operations: ['deletePet'], descriptions: {} } };
+    expect((await new OpenApiToolSource(options).tools(inline))!.map((t) => t.definition.name)).toEqual(['deletePet']);
   });
 });

@@ -2,6 +2,7 @@ import type { Provider } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
+import { UpstreamStore } from '../config/upstream-store.js';
 import { AccessTokenVerifier } from '../oauth/access-tokens.js';
 import { UPSTREAM_GRANTS, type UpstreamGrants } from '../oauth/authorize.js';
 import { AuditLog } from './audit-log.js';
@@ -19,9 +20,9 @@ import { DbUpstreamAuthorization, UPSTREAM_AUTHORIZATION } from './upstream-auth
 export const mcpProviders: Provider[] = [
   {
     provide: McpAccess,
-    useFactory: (config: GatewayConfig, verifier: AccessTokenVerifier, grants: UpstreamGrants) =>
-      new McpAccess(config.env.issuer, config.upstreams.map((u) => u.name), verifier, grants),
-    inject: [GATEWAY_CONFIG, AccessTokenVerifier, UPSTREAM_GRANTS],
+    useFactory: (config: GatewayConfig, upstreams: UpstreamStore, verifier: AccessTokenVerifier, grants: UpstreamGrants) =>
+      new McpAccess(config.env.issuer, upstreams, verifier, grants),
+    inject: [GATEWAY_CONFIG, UpstreamStore, AccessTokenVerifier, UPSTREAM_GRANTS],
   },
   McpAuthGuard,
   {
@@ -33,21 +34,21 @@ export const mcpProviders: Provider[] = [
   { provide: AuditLog, useFactory: (db: DataSource) => new AuditLog(db), inject: [DataSource] },
   {
     provide: UPSTREAM_AUTHORIZATION,
-    useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey, process.env),
+    useFactory: (db: DataSource, config: GatewayConfig) => new DbUpstreamAuthorization(db, config.env.encryptionKey),
     inject: [DataSource, GATEWAY_CONFIG],
   },
   {
     provide: REST_TOOL_SOURCES,
-    useFactory: async (config: GatewayConfig): Promise<RestToolSource[]> => {
+    useFactory: (config: GatewayConfig): RestToolSource[] => {
       const options = { timeoutMs: config.env.upstreamTimeoutMs, maxResponseBytes: DEFAULT_MAX_RESPONSE_BYTES };
-      return [await OpenApiToolSource.load(config.upstreams, options), new YamlToolSource(options)];
+      return [new OpenApiToolSource(options), new YamlToolSource(options)];
     },
     inject: [GATEWAY_CONFIG],
   },
   {
     provide: RestToolRegistry,
-    useFactory: (config: GatewayConfig, sources: RestToolSource[]) => new RestToolRegistry(config.upstreams, sources),
-    inject: [GATEWAY_CONFIG, REST_TOOL_SOURCES],
+    useFactory: (sources: RestToolSource[]) => new RestToolRegistry(sources),
+    inject: [REST_TOOL_SOURCES],
   },
   { provide: RestMcpServer, useFactory: (registry: RestToolRegistry) => new RestMcpServer(registry), inject: [RestToolRegistry] },
 ];

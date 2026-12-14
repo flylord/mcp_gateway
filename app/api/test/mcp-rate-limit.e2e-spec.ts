@@ -22,15 +22,14 @@ describeDb('tool call rate limit', () => {
   beforeAll(async () => {
     process.env.TEST_RATE_BEARER = 'shared-token';
     server = await startFakeMcpServer({ sessions: false });
-    const config = await testConfig(issuer, ['up'], { up: server.url });
-    config.upstreams = config.upstreams.map((u) => ({ ...u, auth: { type: 'bearer', mode: 'shared', secretEnv: 'TEST_RATE_BEARER' } }));
+    const config = await testConfig(issuer, [{ name: 'up', url: server.url, auth_mode: 'shared', secret: 'shared-token' }]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     configureApp(app, config.env);
     await app.init();
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['up'] });
+    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     for (const name of ['alice', 'bob']) {
       await admin.createUser(name);
       await admin.grant(name, 'up');

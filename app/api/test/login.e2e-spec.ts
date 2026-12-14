@@ -51,7 +51,7 @@ describeDb('login page', () => {
     await app.init();
     db = app.get(DataSource);
     const config = app.get<GatewayConfig>(GATEWAY_CONFIG);
-    admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['b2b'] });
+    admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
   });
 
   beforeEach(async () => {

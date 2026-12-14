@@ -1,8 +1,9 @@
-import { All, BadGatewayException, Controller, GatewayTimeoutException, HttpException, HttpStatus, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
+import { All, BadGatewayException, Controller, GatewayTimeoutException, HttpException, HttpStatus, Inject, NotFoundException, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuditLog } from './audit-log.js';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
+import { UpstreamStore } from '../config/upstream-store.js';
 import { McpAuthGuard, type McpRequest } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
 import { RestMcpServer } from '../rest/rest-mcp-server.js';
@@ -22,11 +23,13 @@ export class McpController {
     private readonly restServer: RestMcpServer,
     private readonly rateLimiter: ToolCallRateLimiter,
     private readonly audit: AuditLog,
+    private readonly upstreams: UpstreamStore,
   ) {}
 
   @All(':name')
   async handle(@Param('name') name: string, @Req() req: McpRequest, @Res() res: Response): Promise<void> {
-    const upstream = this.config.upstreams.find((u) => u.name === name)!;
+    const upstream = await this.upstreams.get(name);
+    if (upstream === undefined) throw new NotFoundException();
     const calls = req.method === 'POST' ? toolCalls((req as McpRequest & { rawBody?: Buffer }).rawBody) : [];
     const startedAt = new Date();
     const userId = req.mcpClaims!.userId;

@@ -40,8 +40,11 @@ describeDb('rest upstream served by the gateway', () => {
   const tokens: Record<string, string> = {};
 
   beforeAll(async () => {
-    const config = await testConfig(issuer, ['api', 'api_missing', 'other'], { api: 'https://api.test/v1', api_missing: 'https://api.test/v1' });
-    config.upstreams = config.upstreams.map((u) => (u.name === 'other' ? u : { ...u, type: 'rest' }));
+    const config = await testConfig(issuer, [
+      { name: 'api', type: 'rest', url: 'https://api.test/v1' },
+      { name: 'api_missing', type: 'rest', url: 'https://api.test/v1' },
+      'other',
+    ]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
       .overrideProvider(REST_TOOL_SOURCES)
       .useValue([stub])
@@ -51,7 +54,7 @@ describeDb('rest upstream served by the gateway', () => {
     await app.init();
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
-    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer, upstreams: ['api', 'api_missing', 'other'] });
+    const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await admin.createUser('alice');
     await admin.grant('alice', 'api');
     await admin.grant('alice', 'api_missing');

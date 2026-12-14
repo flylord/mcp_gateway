@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
 import type { GatewayConfig } from '../config/load-config.js';
 import type { Upstream } from '../config/upstreams.js';
+import { UpstreamStore } from '../config/upstream-store.js';
 import { LoginCsrf, readCookie } from '../login/csrf.js';
 import { messagePage } from '../login/login-page.js';
 import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from '../mcp/upstream-authorization.js';
@@ -26,6 +27,7 @@ export class TokensController {
     @Inject(UserCredentials) private readonly credentials: UserCredentials,
     @Inject(LoginCsrf) private readonly csrf: LoginCsrf,
     @Inject(UPSTREAM_AUTHORIZATION) private readonly authorization: UpstreamAuthorization,
+    @Inject(UpstreamStore) private readonly upstreams: UpstreamStore,
   ) {}
 
   @Get()
@@ -113,7 +115,7 @@ export class TokensController {
 
   private async offered(userId: number): Promise<Upstream[]> {
     const granted = await this.credentials.grantedUpstreams(userId);
-    return this.config.upstreams.filter((item) => item.auth.mode === 'per_user' && granted.has(item.name));
+    return (await this.upstreams.list()).filter((item) => item.auth.mode === 'per_user' && granted.has(item.name));
   }
 
   private async render(res: Response, session: WebSession, status: number, error?: string, notice?: string): Promise<void> {
