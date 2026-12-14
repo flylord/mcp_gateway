@@ -1,0 +1,7 @@
+{
+    "key": "3lEA6mdIlOaEUO+fTOlon2CRWY4+T5ej3UhlLVqFkW4=",
+    "plain": "php secret",
+    "box": "QuZA//Lz1TyB9dnV28hmisv8CxliPtG/YXfLPFH3Rp36DpcgfHo=",
+    "password": "php password",
+    "hash": "$argon2id$v=19$m=19456,t=2,p=1$UGZGM1hiSy90aE9kZTJGaw$olhhRywG5zOyuTuI/QE8xcxIFpaHXey4jLDd62eksUQ"
+}

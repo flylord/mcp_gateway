@@ -1,0 +1,12 @@
+{
+  "key": "XpM1YkyZwAy6rBzvRN0qEbuLmqwl8l800rpydCTRNtA=",
+  "plain": "node secret",
+  "box": "nHxAlK2JO9jw1Ws14x7KXzv6hG9itREoWfHxHic3vow3e6bpVHvb",
+  "aad": "[\"user_credential\",7,\"b2b\"]",
+  "box_aad": "ozFxokIbNeqjllIZ+vzWzY178vKDglMzZ8W0OrKSclEAf50QtVLG",
+  "password": "node password",
+  "hash": "$argon2id$v=19$m=19456,t=2,p=1$+kX1cEmRLc4RZDOW3hvwfA$Kin8gU/bTwUsHsc61qvYO205kamVpu9NQH9n0w8CH8o",
+  "totp_secret": "qAr+j1x+D0Oi5n7BuacqvN/UK+0=",
+  "totp_time": 1765700000,
+  "totp_code": "535063"
+}
