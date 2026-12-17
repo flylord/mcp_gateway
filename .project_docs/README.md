@@ -12,7 +12,6 @@ Current state: skeleton. One NestJS API with a health endpoint, the TypeORM data
 - [testing.md](testing.md): build, lint and test commands
 - [database.md](database.md): TypeORM setup, migrations, tables
 - [configuration.md](configuration.md): environment variables and the `upstreams` table rules
-- [deployment.md](deployment.md): deploy script, pm2 config
 - [modules/users-cli.md](modules/users-cli.md): admin CLI, password hashing, TOTP, secret encryption
 - [modules/oauth-discovery.md](modules/oauth-discovery.md): OAuth metadata endpoints and the `WWW-Authenticate` challenge
 - [modules/oauth-cimd.md](modules/oauth-cimd.md): CIMD client_id allowlist, metadata fetch, cache and `redirect_uri` check

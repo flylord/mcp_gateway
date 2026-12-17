@@ -3,9 +3,8 @@
 MCP Gateway deploy script.
 
 Usage:
-  python3 scripts/deploy.py                  # dry run, host from scripts/.env
-  python3 scripts/deploy.py --go             # deploy
-  python3 scripts/deploy.py --env <file>     # other env file
+  python3 scripts/deploy.py --env <env-file>          # dry-run
+  python3 scripts/deploy.py --env <env-file> --go     # deploy
 """
 
 import argparse
@@ -17,7 +16,6 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 APP_DIR = os.path.join(PROJECT_ROOT, "app")
-DEFAULT_ENV = os.path.join(SCRIPT_DIR, ".env")
 
 # (local path relative to app/, remote path relative to REMOTE_PATH)
 SYNC_DIRS = [
@@ -146,8 +144,8 @@ def deploy(env, go):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--env", default=DEFAULT_ENV,
-                        help="env file with REMOTE_USER, REMOTE_HOST, REMOTE_PATH (default scripts/.env)")
+    parser.add_argument("--env", required=True,
+                        help="env file with REMOTE_USER, REMOTE_HOST, REMOTE_PATH")
     parser.add_argument("--go", action="store_true", help="deploy for real (default is dry run)")
     args = parser.parse_args()
     deploy(load_env(args.env), args.go)

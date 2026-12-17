@@ -50,5 +50,5 @@ Za svaki upstream dodaj poseban konektor sa URL-om `https://<gateway>/mcp/<ime>`
 
 - Na MyVesta poddomenu sa Let's Encrypt, iza nginx-a, sa proxy šablonom u kome je response buffering isključen. Ručne izmene nginx konfiguracije domena se gube.
 - Na serveru ručno napraviti `api/.env`, a instalirati Node, pnpm i pm2. Upstreamove dodati u admin aplikaciji.
-- Deploy: popuni `scripts/.env` (šablon `scripts/.env.example`), pa `python3 scripts/deploy.py` za dry run i `python3 scripts/deploy.py --go` za deploy.
+- Deploy: `python3 scripts/deploy.py --env <env-file>` za dry run, uz `--go` za deploy (šablon `scripts/.env.example`).
 - Sačuvaj rezervnu kopiju `GATEWAY_ENCRYPTION_KEY`. Bez njega se sačuvani korisnički tokeni ne mogu dešifrovati.
