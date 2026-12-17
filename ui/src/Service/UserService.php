@@ -89,19 +89,6 @@ final readonly class UserService {
         return null;
     }
 
-    /**
-     * Returns an error, or null when done.
-     *
-     * @param array<string, mixed> $user
-     */
-    public function toggleAdmin(array $user, int $actorId): ?string {
-        if ((int) $user['id'] === $actorId) {
-            return 'You cannot remove your own admin rights.';
-        }
-        $this->users->setAdmin((int) $user['id'], (int) $user['is_admin'] !== 1);
-
-        return null;
-    }
 
     /** The QR code of a TOTP URI drawn with block characters, for a terminal. */
     public function terminalQr(string $totpUri): string {

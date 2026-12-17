@@ -52,7 +52,6 @@
                         {{ u.action(user.id, 'reset-totp', 'Reset TOTP', 'violet', 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
                         {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock', 'green') }}{% endif %}
                         {% if not self %}
-                            {{ u.action(user.id, 'admin', user.is_admin ? 'Remove admin' : 'Make admin', 'slate') }}
                             {% if user.disabled %}
                                 {{ u.action(user.id, 'enable', 'Enable', 'green') }}
                             {% else %}

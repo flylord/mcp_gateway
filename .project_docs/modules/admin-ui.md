@@ -20,7 +20,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 ## Layout
 - `base.html.twig`: dark graphite top bar (MCP servers, Users) with the active section highlighted, the signed in user and Sign out; on narrow screens it folds into a Menu. Content is centred, at most 1600 px wide.
 - Look: muted light theme, no pure white, so long sessions do not glare. Tokens in the `@theme` block of `assets/app.css` (`page` #d9d9de, `surface` #e8e8ed, `stripe`, `head`, `line`, `ink` #1d1d1f, `accent` #0a5fc8). Shared classes are `@utility` rules there: `card`, `btn-primary`, `btn-secondary`, `btn-danger`, `btn-sm`, `input`, `label`, `hint`, `error`, `badge-*`, `data-table`, `code-chip`.
-- Every button darkens with a 15% black overlay on hover and 25% when pressed, and shows a 3 px accent focus ring. `data-table` has a sticky darker header, odd rows in `stripe`, even rows in `surface`, and a blue tinted row hover. Row actions are small buttons, each in its own colour: Edit access teal, Reset password amber, Reset TOTP violet, Unlock and Enable green, Make or Remove admin graphite, Disable red. The dynamic `btn-*` names are listed in `@source inline(...)` so Tailwind builds them. The create user field is named `new_user_email` so browsers do not autofill the saved login into it.
+- Every button darkens with a 15% black overlay on hover and 25% when pressed, and shows a 3 px accent focus ring. `data-table` has a sticky darker header, odd rows in `stripe`, even rows in `surface`, and a blue tinted row hover. Row actions are small buttons, each in its own colour: Edit access teal, Reset password amber, Reset TOTP violet, Unlock and Enable green, Disable red. The dynamic `btn-*` names are listed in `@source inline(...)` so Tailwind builds them. The create user field is named `new_user_email` so browsers do not autofill the saved login into it.
 
 ## Routes
 - `GET|POST /login`: username, password and TOTP. Password fields here and on `/password` use `templates/security/_password_input.html.twig`, with an eye button that shows or hides the value (script in `base.html.twig`). Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.
@@ -29,7 +29,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.
 - `GET|POST /upstreams/new`, `GET|POST /upstreams/{name}/edit`, `POST /upstreams/{name}/delete`: create, edit, delete an upstream.
 - `GET /users`, `POST /users`: list and create a user (temporary password and TOTP shown once).
-- `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`, `/admin` (toggle `is_admin`).
+- `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`.
 - `GET|POST /users/{id}/access`: choose the upstreams a user may use.
 
 ## Rules
@@ -37,8 +37,8 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - Edit deletes the upstream's `user_credentials` when it becomes `shared` or its `auth_type` changes.
 - Delete revokes the tokens of every user with access, then deletes the row; grants and credentials go by cascade.
 - Token revocation (`TokenRevoker`, `TokenRepository::revokeUsers()`): in one transaction sets `revoked_at` on active refresh tokens, deletes unused auth codes and increments `users.token_generation`, which kills issued access tokens. Triggered by reset password, reset TOTP, disable, deleting an upstream, and removing access.
-- An admin cannot disable or remove admin rights from their own account.
-- Admins are created by the console command `app:admin:create <email>` (`ui/src/Command/CreateAdminCommand.php`), run in Docker: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>`. Usernames are email addresses (`UserService::USERNAME_PATTERN`, at most 64 characters), trimmed and lowercased, both here and on the Users page. It prints the temporary password, the TOTP URI and the QR code drawn in the terminal. Later admins can also be made on the Users page (Make admin).
+- An admin cannot disable their own account. Admin rights are given only by `app:admin:create`; the app has no button for them.
+- Admins are created by the console command `app:admin:create <email>` (`ui/src/Command/CreateAdminCommand.php`), run in Docker: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>`. Usernames are email addresses (`UserService::USERNAME_PATTERN`, at most 64 characters), trimmed and lowercased, both here and on the Users page. It prints the temporary password, the TOTP URI and the QR code drawn in the terminal.
 
 ## Configuration
 `ui/.env` and `ui/.env.local`, both gitignored. Variables: `APP_ENV`, `APP_SECRET`, `APP_SHARE_DIR`, `DEFAULT_URI`, `DATABASE_URL`, `GATEWAY_ENCRYPTION_KEY` (same value as `app/api/.env`), `GATEWAY_PUBLIC_URL` (gateway public origin, for connector URLs), `LOGIN_LOCK_MINUTES`.

@@ -106,8 +106,4 @@ final readonly class UserRepository {
     public function setDisabled(int $id, bool $disabled): void {
         $this->db->executeStatement('UPDATE users SET disabled = ? WHERE id = ?', [(int) $disabled, $id]);
     }
-
-    public function setAdmin(int $id, bool $admin): void {
-        $this->db->executeStatement('UPDATE users SET is_admin = ? WHERE id = ?', [(int) $admin, $id]);
-    }
 }

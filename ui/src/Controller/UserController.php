@@ -77,17 +77,6 @@ final class UserController extends AbstractController {
         return $this->setDisabled($request, $id, false);
     }
 
-    #[Route('/users/{id}/admin', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function toggleAdmin(Request $request, int $id): \Symfony\Component\HttpFoundation\RedirectResponse {
-        $user = $this->user($id);
-        if ($this->validCsrf($request, 'user_action')) {
-            $error = $this->users->toggleAdmin($user, $this->me()->id);
-            $this->addFlash($error === null ? 'success' : 'error', $error ?? 'Changed admin rights of '.$user['username'].'.');
-        }
-
-        return $this->redirect('/users');
-    }
-
     private function setDisabled(Request $request, int $id, bool $disabled): \Symfony\Component\HttpFoundation\RedirectResponse {
         $user = $this->user($id);
         if ($this->validCsrf($request, 'user_action')) {

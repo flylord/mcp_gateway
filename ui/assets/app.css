@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @source "../templates";
-@source inline("btn-amber btn-violet btn-teal btn-green btn-slate btn-danger");
+@source inline("btn-amber btn-violet btn-teal btn-green btn-danger");
 
 @theme {
     --color-page: #d9d9de;
@@ -49,7 +49,7 @@
 @utility btn-violet { @apply btn; background-color: #6d28d9; color: #fff; }
 @utility btn-teal { @apply btn; background-color: #0f766e; color: #fff; }
 @utility btn-green { @apply btn; background-color: #15803d; color: #fff; }
-@utility btn-slate { @apply btn; background-color: #48484a; color: #fff; }
+@utility { @apply btn; background-color: #48484a; color: #fff; }
 
 @utility input {
     width: 100%;

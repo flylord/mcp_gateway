@@ -115,20 +115,18 @@ final class UserTest extends WebTestCase {
         self::assertNull($row['locked_until']);
     }
 
-    public function testAdminToggle(): void {
-        $id = $this->db->createUser('alice', admin: false)['id'];
-        $this->action($id, 'admin');
-        self::assertSame(1, (int) $this->db->user('alice')['is_admin']);
-        $this->action($id, 'admin');
-        self::assertSame(0, (int) $this->db->user('alice')['is_admin']);
-    }
-
-    public function testAnAdminCannotDisableOrDemoteThemselves(): void {
+    public function testAnAdminCannotDisableThemselves(): void {
         $this->client->request('POST', sprintf('/users/%d/disable', $this->adminId), ['_csrf_token' => 'x']);
         self::assertSame(0, (int) $this->db->user('boss@example.com')['disabled']);
         $crawler = $this->client->request('GET', '/users');
         self::assertCount(0, $crawler->filter(sprintf('form[action="/users/%d/disable"]', $this->adminId)));
-        self::assertCount(0, $crawler->filter(sprintf('form[action="/users/%d/admin"]', $this->adminId)));
+    }
+
+    public function testThereIsNoAdminToggle(): void {
+        $id = $this->db->createUser('alice', admin: false)['id'];
+        $this->client->request('POST', sprintf('/users/%d/admin', $id), ['_csrf_token' => 'x']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame(0, (int) $this->db->user('alice')['is_admin']);
     }
 
     public function testSelfDisableIsRefusedEvenWithAValidToken(): void {
