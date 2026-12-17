@@ -86,6 +86,13 @@ final class UserTest extends WebTestCase {
         self::assertSame(['b2b'], $this->db->connection()->fetchFirstColumn('SELECT upstream_name FROM user_upstreams WHERE user_id = ?', [$id]));
     }
 
+    public function testCreateWithTheAdminRole(): void {
+        $crawler = $this->client->request('GET', '/users');
+        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'dave@example.com', 'role' => 'admin']));
+        self::assertSelectorExists('[data-temp-password]');
+        self::assertSame(1, (int) $this->db->user('dave@example.com')['is_admin']);
+    }
+
     public function testResetPasswordRevokesAndForcesAChange(): void {
         $id = $this->db->createUser('alice', admin: false)['id'];
         $this->seedToken($id);

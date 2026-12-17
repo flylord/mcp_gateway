@@ -1,7 +1,7 @@
 # Users and admin CLI
 
 ## Responsibility
-Admin management of gateway users, their upstream grants and their OAuth tokens. Login and lockout counting live in [login.md](login.md). The admin app ([admin-ui.md](admin-ui.md)) offers the same user and access operations on the web, plus admin rights. Admins are created only by the admin app (`bin/console app:admin:create`); this CLI creates plain users.
+Admin management of gateway users, their upstream grants and their OAuth tokens. Login and lockout counting live in [login.md](login.md). The admin app ([admin-ui.md](admin-ui.md)) offers the same user and access operations on the web, plus admin rights. Admins are created only by the admin app (the Role field on the Users page, or `bin/console app:admin:create`); this CLI creates plain users.
 
 ## Entry points and key files
 - `app/api/src/cli/main.ts`: CLI entry. Calls `loadConfig()` (needs `.env`), opens a TypeORM `DataSource`, runs one command, exits 1 with `[FAIL] <message>` on error.

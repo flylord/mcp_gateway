@@ -32,9 +32,10 @@ final class UserController extends AbstractController {
         }
         $email = trim((string) $request->request->get('email'));
         $wanted = array_keys($request->request->all('upstreams'));
-        $result = $this->users->create($email);
+        $admin = $request->request->get('role') === 'admin';
+        $result = $this->users->create($email, $admin);
         if ($result['id'] === null || $result['credentials'] === null) {
-            return $this->renderList($email, $wanted, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->renderList($email, $wanted, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY, $admin);
         }
         $this->access->save($result['id'], $wanted);
 
@@ -42,13 +43,13 @@ final class UserController extends AbstractController {
     }
 
     /** @param list<int|string> $wanted */
-    private function renderList(string $email, array $wanted, ?string $error, int $status = Response::HTTP_OK): Response {
+    private function renderList(string $email, array $wanted, ?string $error, int $status = Response::HTTP_OK, bool $admin = false): Response {
         $upstreams = array_map(static fn (array $u): array => ['name' => $u['name'], 'granted' => in_array($u['name'], $wanted, true)], $this->access->overview(0));
 
         return $this->render('users/index.html.twig', [
             'users' => $this->users->list(),
             'me' => $this->me()->id,
-            'form' => ['email' => $email, 'error' => $error, 'upstreams' => $upstreams],
+            'form' => ['email' => $email, 'admin' => $admin, 'error' => $error, 'upstreams' => $upstreams],
         ], new Response(status: $status));
     }
 

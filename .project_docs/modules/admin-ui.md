@@ -28,8 +28,8 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `GET|POST /password`: forced password change; `MustChangePasswordSubscriber` redirects every other page to it while `must_change_password` is set.
 - `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.
 - `GET|POST /upstreams/new`, `GET|POST /upstreams/{name}/edit`, `POST /upstreams/{name}/delete`: create, edit, delete an upstream.
-- `GET /users`: list. Add user opens a popover modal on the same page with Email and the MCP servers to grant.
-- `POST /users/new`: creates a plain user and saves the chosen grants, then shows the temporary password and TOTP once. On an error the list is rendered again with status 422 and the modal reopened with the message and the typed email.
+- `GET /users`: list. Add user opens a popover modal on the same page with Email, Role (User or Admin, default User) and the MCP servers to grant.
+- `POST /users/new`: creates the user (`role=admin` sets `is_admin = 1`, anything else a plain user) and saves the chosen grants, then shows the temporary password and TOTP once. On an error the list is rendered again with status 422 and the modal reopened with the message and the typed email.
 - `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`.
 - `GET|POST /users/{id}/access`: choose the upstreams a user may use.
 
@@ -38,7 +38,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - Edit deletes the upstream's `user_credentials` when it becomes `shared` or its `auth_type` changes.
 - Delete revokes the tokens of every user with access, then deletes the row; grants and credentials go by cascade.
 - Token revocation (`TokenRevoker`, `TokenRepository::revokeUsers()`): in one transaction sets `revoked_at` on active refresh tokens, deletes unused auth codes and increments `users.token_generation`, which kills issued access tokens. Triggered by reset password, reset TOTP, disable, deleting an upstream, and removing access.
-- An admin cannot disable their own account. Admin rights are given only by `app:admin:create`; the app has no button for them.
+- An admin cannot disable their own account. Admin rights are given when the user is created, by the Role field or by `app:admin:create`; an existing user's role cannot be changed.
 - Admins are created by the console command `app:admin:create <email>` (`ui/src/Command/CreateAdminCommand.php`), run in Docker: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>`. Usernames are email addresses (`UserService::USERNAME_PATTERN`, at most 64 characters), trimmed and lowercased, both here and on the Users page. It prints the temporary password, the TOTP URI and the QR code drawn in the terminal.
 
 ## Configuration
