@@ -26,5 +26,13 @@
         {% endfor %}
         {% block body %}{% endblock %}
     </main>
+    <script>
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-copy]');
+        if (button) {
+            navigator.clipboard.writeText(button.dataset.copy).then(() => { button.textContent = 'Copied'; });
+        }
+    });
+    </script>
 </body>
 </html>

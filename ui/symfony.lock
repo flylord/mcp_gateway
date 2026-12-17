@@ -1,4 +1,7 @@
 {
+    "deptrac/deptrac": {
+        "version": "4.7.3"
+    },
     "doctrine/deprecations": {
         "version": "1.2",
         "recipe": {
@@ -7,6 +10,9 @@
             "version": "1.0",
             "ref": "fdd756167454623e21f1d769c5b814b243782a67"
         }
+    },
+    "phpstan/phpstan": {
+        "version": "2.4.0"
     },
     "phpunit/phpunit": {
         "version": "13.5",
