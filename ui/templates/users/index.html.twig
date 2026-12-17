@@ -73,13 +73,14 @@
         <span class="hint">The user signs in with this address.</span>
         {% if form.error %}<span class="error" data-form-error>{{ form.error }}</span>{% endif %}
     </label>
-    <label class="label">Role
-        <select name="role" class="input mt-1.5">
-            <option value="user" {{ form.admin ? '' : 'selected' }}>User</option>
-            <option value="admin" {{ form.admin ? 'selected' }}>Admin</option>
-        </select>
+    <fieldset>
+        <legend class="label mb-2">Role</legend>
+        <div class="flex items-center gap-6">
+            <label class="flex items-center gap-2"><input type="radio" class="h-4 w-4 accent-[#0a5fc8]" name="role" value="user" {{ form.admin ? '' : 'checked' }}> User</label>
+            <label class="flex items-center gap-2"><input type="radio" class="h-4 w-4 accent-[#0a5fc8]" name="role" value="admin" {{ form.admin ? 'checked' }}> Admin</label>
+        </div>
         <span class="hint">An admin can also sign in to this admin app.</span>
-    </label>
+    </fieldset>
     <fieldset class="space-y-2">
         <legend class="label mb-2">MCP servers this user can use</legend>
         {% for upstream in form.upstreams %}

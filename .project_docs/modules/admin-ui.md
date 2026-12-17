@@ -28,7 +28,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `GET|POST /password`: forced password change; `MustChangePasswordSubscriber` redirects every other page to it while `must_change_password` is set.
 - `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.
 - `GET|POST /upstreams/new`, `GET|POST /upstreams/{name}/edit`, `POST /upstreams/{name}/delete`: create, edit, delete an upstream.
-- `GET /users`: list. Add user opens a popover modal on the same page with Email, Role (User or Admin, default User) and the MCP servers to grant.
+- `GET /users`: list. Add user opens a popover modal on the same page with Email, Role (radio buttons User or Admin, default User) and the MCP servers to grant.
 - `POST /users/new`: creates the user (`role=admin` sets `is_admin = 1`, anything else a plain user) and saves the chosen grants, then shows the temporary password and TOTP once. On an error the list is rendered again with status 422 and the modal reopened with the message and the typed email.
 - `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`.
 - `GET|POST /users/{id}/access`: choose the upstreams a user may use.
