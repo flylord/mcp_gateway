@@ -31,6 +31,18 @@ Adds `users.must_change_password` (tinyint, default 1). New users and `user:rese
 
 Adds `users.token_generation` (int unsigned, default 0). Access JWTs carry it as `gen`; `tokens:revoke-all` and `user:disable` increment it, which invalidates every issued access token of the user.
 
+## Migration `1765300000000-upstreams-table.ts`
+
+Moves the upstream list into the database. Deletes all rows of `user_upstreams` and `user_credentials` first.
+
+- `upstreams`: name (PK, varchar 64), type (enum `mcp`, `rest`, default `mcp`), url, auth_type (enum `bearer`, `basic`, `api_key`), auth_header (nullable), auth_mode (enum `shared`, `per_user`), secret (varbinary, sealed shared secret, nullable), rest_config (json, nullable), created_at, updated_at (updated on every change). Rules: [configuration.md](configuration.md).
+- `users.is_admin` (tinyint, default 0): only admins can sign in to the admin app ([modules/admin-ui.md](modules/admin-ui.md)).
+- Foreign keys `user_upstreams.upstream_name` and `user_credentials.upstream_name` reference `upstreams.name` with ON DELETE CASCADE, so deleting an upstream drops its grants and stored credentials.
+
+## Writers
+
+The gateway API and the admin app in `ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, `user_upstreams`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
+
 ## Local databases
 
 On the shared devdb (`127.0.0.1:3306`): `mcp_gateway` (dev) and `mcp_gateway_test` (all e2e tests that boot `AppModule`, plus migration and CLI tests), both owned by user `mcp_gateway`.

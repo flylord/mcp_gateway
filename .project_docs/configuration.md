@@ -1,6 +1,6 @@
 # Configuration
 
-Validated at startup by `loadConfig()` in `app/api/src/config/load-config.ts`, called from `app/api/src/main.ts` before Nest starts. On any problem it throws `ConfigError`, which lists every problem; `main.ts` prints the message and exits with code 1.
+Environment validated at startup by `loadConfig()` in `app/api/src/config/load-config.ts`, called from `app/api/src/main.ts` before Nest starts. On any problem it throws `ConfigError`, which lists every problem; `main.ts` prints the message and exits with code 1.
 
 ## Environment (`app/api/.env`)
 
@@ -10,30 +10,30 @@ Validated at startup by `loadConfig()` in `app/api/src/config/load-config.ts`, c
 - `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`: required, via `loadDatabaseEnv()`.
 - `DATABASE_TEST_NAME`: optional; when set, `test/migrations.e2e-spec.ts` runs against that database.
 - `GATEWAY_ISSUER`: required public origin. Must be https without path, query or fragment; http is accepted only for `localhost`, `127.0.0.1`, `[::1]`. Stored as the URL origin.
-- `GATEWAY_ENCRYPTION_KEY`: required, base64 of exactly 32 bytes (for per user upstream secrets).
+- `GATEWAY_ENCRYPTION_KEY`: required, base64 of exactly 32 bytes (seals shared upstream secrets, per user credentials and TOTP secrets; the admin app needs the same value).
 - `GATEWAY_JWT_SIGNING_KEY`: required, base64 of at least 32 bytes.
 - `LOGIN_LOCK_MINUTES`: optional, default 15, integer of at least 1; how long an account stays locked after 5 failed logins.
 - `PROXY_BODY_LIMIT`: optional, default `10mb`, size like `512kb` or `10mb`; JSON body limit for POST requests, applied by `configureApp()` in `app/api/src/app-setup.ts` (called from `main.ts` and e2e tests).
 - `UPSTREAM_TIMEOUT_MS`: optional, default `30000`, positive integer; time allowed for an upstream to connect and send response headers before the proxy answers 504. Streamed bodies have no timeout.
-- `UPSTREAMS_FILE`: optional path to the upstream list, default `upstreams.yaml` relative to the working directory.
-- Shared upstream secrets: any variable named by an upstream's `secret_env`; read from `process.env` on every request. For `basic` the value is `user:password`.
 
-## Upstreams (`upstreams.yaml`)
+Shared upstream secrets are not env variables: they live sealed in `upstreams.secret` (see below).
 
-Gitignored at repo root; template `app/api/upstreams.example.yaml`. Parsed by `parseUpstreams()` in `app/api/src/config/upstreams.ts` with the `yaml` package. Rules:
+## Upstreams (table `upstreams`)
 
-- Top level key `upstreams`: non empty list.
-- `name`: matches `^[a-z0-9][a-z0-9_-]{0,63}$`, unique.
-- `type`: optional, `mcp` (default, proxied) or `rest` (gateway serves MCP itself, see [modules/rest-mcp.md](modules/rest-mcp.md)).
+Managed in the admin app ([modules/admin-ui.md](modules/admin-ui.md)); no file. `UpstreamStore` (`app/api/src/config/upstream-store.ts`) reads the table on every request (`list()`, `get(name)`), so changes apply without a restart. Each row goes through `parseUpstreamRow()` in `app/api/src/config/upstreams.ts`; an invalid row is logged as a warning and skipped. Rules:
+
+- `name`: matches `^[a-z0-9][a-z0-9_-]{0,63}$` (primary key).
+- `type`: `mcp` (proxied) or `rest` (gateway serves MCP itself, see [modules/rest-mcp.md](modules/rest-mcp.md)).
 - `url`: http or https URL; for `rest` the base URL of the REST API.
-- `auth.type`: `bearer`, `basic` or `api_key`.
-- `auth.header`: required for `api_key` and only allowed there; a valid header name other than `Accept`, `Content-Type`, `Content-Length`, `Host`, `Cookie`, `Mcp-Session-Id`, `Mcp-Protocol-Version`.
-- `auth.mode`: `shared` or `per_user`.
-- `auth.secret_env`: required with `shared` (an uppercase env variable name that must be set), forbidden with `per_user`.
-- `openapi`: only with `type: rest`. `spec` (file path, relative to the upstreams file directory, or http(s) URL, read once at startup), `operations` (non empty list of allowed operationIds), `descriptions` (optional map from a listed operationId to a tool description). See [modules/rest-mcp.md](modules/rest-mcp.md).
-- `tools`: only with `type: rest`. Hand written tools for an API without a spec; see [modules/rest-mcp.md](modules/rest-mcp.md).
+- `auth_type`: `bearer`, `basic` or `api_key`.
+- `auth_header`: required for `api_key` and only allowed there; a valid header name other than `Accept`, `Content-Type`, `Content-Length`, `Host`, `Cookie`, `Mcp-Session-Id`, `Mcp-Protocol-Version`.
+- `auth_mode`: `shared` or `per_user`.
+- `secret`: for `shared`, the secret sealed with `GATEWAY_ENCRYPTION_KEY` (AES-256-GCM); for `basic` the plain value is `user:password`. Read by `DbUpstreamAuthorization` in `app/api/src/mcp/upstream-authorization.ts`.
+- `rest_config`: JSON, only with `type: rest`, validated by `parseRestConfig()`:
+  - `openapi`: `spec` (http(s) URL or an inline spec mapping; no file paths), `operations` (non empty list of allowed operationIds), `descriptions` (optional map from a listed operationId to a tool description). See [modules/rest-mcp.md](modules/rest-mcp.md).
+  - `tools`: hand written tools for an API without a spec; see [modules/rest-mcp.md](modules/rest-mcp.md). The admin app accepts this block as YAML or JSON and stores JSON.
 
-Known upstreams in the template, all `per_user` because each upstream's own token or WordPress user decides the allowed tools:
+Known upstreams, all meant as `per_user` because each upstream's own token or WordPress user decides the allowed tools:
 
 - `b2b`: bearer, `<b2b host>/api/mcp`; b2b answers only on its portal host (`B2B_HOST`), so the URL must use that host name, not a bare `localhost` port.
 - `ponude`: bearer, `/api/mcp`, stateless, GET and DELETE answer 405.
@@ -42,6 +42,6 @@ Known upstreams in the template, all `per_user` because each upstream's own toke
 
 The proxy never forwards `Origin` (`requestHeaders()` in `app/api/src/mcp/proxy-headers.ts`).
 
-Result type `Upstream` (`auth.secretEnv` holds the variable name, never the secret).
+Result type `Upstream` carries no secret; it has `updatedAt` from the row.
 
 The loaded `GatewayConfig` is injected into Nest through the `GATEWAY_CONFIG` provider of `AppModule.forRoot(config)`.

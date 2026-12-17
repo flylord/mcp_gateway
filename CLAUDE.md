@@ -58,14 +58,14 @@ An MCP gateway that lets ChatGPT custom connectors (OAuth only) reach Human's ow
 - Access token 1 hour, refresh token 30 days with rotation, manual revoke of all tokens.
 
 **Users**
-- Multiple users; only the admin creates them, via CLI. A web admin panel is a later step.
+- Multiple users; only admins (`users.is_admin`) create them, in the admin web app in `ui/` (Symfony) or via CLI. The first admin comes from the CLI.
 - Login: username, password, TOTP. Lockout after 5 failed attempts.
 - Each user has an explicit list of allowed upstreams; default is none.
 - Rate limit: 60 tool calls per minute per user.
 
 **Upstream credentials**
 - Per upstream, the credential is either shared or per user, and sent as `bearer` or `basic`.
-- Upstream list in a YAML file. Shared secrets in `.env`. Per user secrets encrypted in MariaDB with a key from `.env`.
+- Upstream list in the MariaDB table `upstreams`, managed in the admin web app. Shared secrets encrypted in that table. Per user secrets encrypted in MariaDB with a key from `.env`.
 - Users enter their own upstream tokens on a gateway page after login. A missing token returns a tool error linking to that page.
 - Authorization stays in the upstream: where a token's scope decides the allowed tools, the user's own token is sent and the gateway does not filter.
 

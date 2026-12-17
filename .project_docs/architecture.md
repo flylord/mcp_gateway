@@ -5,4 +5,5 @@
 - OAuth discovery: see [modules/oauth-discovery.md](modules/oauth-discovery.md). Access check on `/mcp/<name>`: see [modules/mcp-access.md](modules/mcp-access.md).
 - `GET /health` returns `{ "status": "ok" }` (`app/api/src/health/health.controller.ts`), typed with `HealthStatus` from `@mcp-gateway/shared`.
 - No global route prefix. `/mcp/<name>` is guarded by `McpAuthGuard`; a request that passes is streamed to the upstream by `McpProxy` (see [modules/mcp-proxy.md](modules/mcp-proxy.md)); for a `type: rest` upstream the gateway answers itself (see [modules/rest-mcp.md](modules/rest-mcp.md)). The app is created with `rawBody: true`.
+- Upstreams come from the `upstreams` table through `UpstreamStore`, read on every request (see [configuration.md](configuration.md)). They are managed in the separate admin app in `ui/` (see [modules/admin-ui.md](modules/admin-ui.md)), which shares the database.
 - Database layer (TypeORM, MariaDB) is imported by `AppModule`; the app needs a reachable database at boot. See [database.md](database.md).

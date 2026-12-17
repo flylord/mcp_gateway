@@ -1,7 +1,7 @@
 # MCP proxy
 
 ## Responsibility
-Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams.yaml`, after `McpAuthGuard` (see [mcp-access.md](mcp-access.md)). Does not filter or log MCP content; it reads only the JSON RPC method and tool name of POST bodies to count tool calls.
+Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstreams` table, after `McpAuthGuard` (see [mcp-access.md](mcp-access.md)). Does not filter or log MCP content; it reads only the JSON RPC method and tool name of POST bodies to count tool calls.
 
 ## Entry points and key files
 - `app/api/src/mcp/mcp.controller.ts`: `McpController.handle`, looks up the upstream, asks `UPSTREAM_AUTHORIZATION` for the credential, calls `McpProxy.forward`
@@ -32,7 +32,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from `upstreams
 - Status: `ok` (relayed, upstream status below 400), `http_<status>` (relayed 4xx/5xx), `rate_limited`, `missing_credential`, `upstream_unavailable`, `upstream_timeout`, `upstream_credential_rejected`. Duration of a relayed call runs until the response stream ends. Requests rejected by `McpAuthGuard` are not logged.
 
 ## Credential injection
-- `shared`: the secret is the env variable named by `auth.secret_env`.
+- `shared`: `upstreams.secret` for the upstream, opened with `open()` from `app/api/src/crypto/secret-box.ts` and `GATEWAY_ENCRYPTION_KEY`. A secret that fails to decrypt is logged as a warning and treated as missing; an empty column is missing.
 - `per_user`: the row in `user_credentials` for (user, upstream), decrypted with `GATEWAY_ENCRYPTION_KEY` via `openCredential()` from `app/api/src/crypto/credential-box.ts`, which requires `key_version` to equal `CREDENTIAL_KEY_VERSION` and the AAD (user id, upstream name) to match. A row that fails to decrypt (moved to another user or upstream, tampered, unknown key version) is logged as a warning and treated as missing. Rows are written by the My tokens page, see [tokens.md](tokens.md).
 - `credentialHeader()` builds the header: `bearer` sends `Authorization: Bearer <secret>`; `basic` sends `Authorization: Basic base64(<secret>)`, the secret being `user:password`; `api_key` sends the raw secret in `auth.header`.
 - No secret found: `{ kind: 'missing' }`. The upstream is never called; `missingCredentialReply()` in `app/api/src/mcp/missing-credential.ts` answers locally so the connector can still be added before a token exists. The link is `<GATEWAY_ISSUER>/tokens`.

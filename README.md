@@ -10,29 +10,34 @@ Gateway koji ChatGPT konektorima (OAuth) daje pristup tvojim MCP serverima i RES
    - `DATABASE_*`
    - `GATEWAY_ISSUER`: javni origin gatewaya (lokalno `http://localhost:3010`)
    - `GATEWAY_ENCRYPTION_KEY` i `GATEWAY_JWT_SIGNING_KEY`: svaki sa `openssl rand -base64 32`
-4. Kopiraj `app/api/upstreams.example.yaml` u `app/api/upstreams.yaml` i upiši upstreamove.
-5. Migracije: `pnpm --filter @mcp-gateway/api migration:run`
+4. Migracije: `pnpm --filter @mcp-gateway/api migration:run`
+5. Prvi admin, u `app/api`: `pnpm user:create <korisnik> --admin`. Ispisuje privremenu lozinku i TOTP URI.
 6. Start: `scripts/app-manager.sh start`, provera na `GET /health`.
+7. Admin aplikacija: podešavanje u `ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker, PHP 8.4, port 3011).
 
 Ako konfiguracija ne valja, API se ne pokreće i ispiše sve greške.
 
-## Upstreamovi (`upstreams.yaml`)
+## Upstreamovi (admin aplikacija)
+
+Upstreamovi su u tabeli `upstreams` i dodaju se u admin aplikaciji na `/upstreams`. Gateway ih čita pri svakom zahtevu, restart nije potreban. Lista prikazuje ChatGPT URL konektora.
 
 - `type`: `mcp` (podrazumevano, providan proxy) ili `rest` (gateway sam pravi alate iz `openapi:` ili `tools:` bloka).
 - `auth.type`: `bearer`, `basic` ili `api_key` (uz `auth.header`).
 - `auth.mode`:
-  - `shared`: tajna u `.env`, ime promenljive u `secret_env`.
+  - `shared`: tajnu upisuješ u formu, čuva se šifrovana sa `GATEWAY_ENCRYPTION_KEY`.
   - `per_user`: svaki korisnik unosi svoj token na `/tokens`.
 
-Primeri za sve slučajeve su u `upstreams.example.yaml`.
+Za `rest` se `openapi:` ili `tools:` blok upisuje kao YAML ili JSON. `openapi.spec` je http(s) URL ili ceo spec u bloku.
 
 ## Korisnici
 
-U `app/api`:
+U admin aplikaciji na `/users`: kreiranje, reset lozinke i TOTP, otključavanje, isključivanje, admin prava i pristup upstreamovima (`/users/<id>/access`). Na admin prijavu ulaze samo admini.
 
-- `pnpm user:create <korisnik>`: ispisuje privremenu lozinku i TOTP URI za aplikaciju za autentifikaciju.
+Isto preko CLI u `app/api`:
+
+- `pnpm user:create <korisnik> [--admin]`: ispisuje privremenu lozinku i TOTP URI za aplikaciju za autentifikaciju.
 - `pnpm user:grant <korisnik> <upstream>`: bez ovoga korisnik ne vidi nijedan upstream.
-- Ostalo: `user:list`, `user:reset-password`, `user:reset-totp`, `user:disable`, `user:enable`, `user:unlock`, `user:revoke`, `tokens:revoke-all [korisnik]`.
+- Ostalo: `user:set-admin <korisnik> <0|1>`, `user:list`, `user:reset-password`, `user:reset-totp`, `user:disable`, `user:enable`, `user:unlock`, `user:revoke`, `tokens:revoke-all [korisnik]`.
 
 Pri prvoj prijavi korisnik menja lozinku. Zatim na `/tokens` unosi tokene za `per_user` upstreamove i klikne Proveri.
 
@@ -43,6 +48,6 @@ Za svaki upstream dodaj poseban konektor sa URL-om `https://<gateway>/mcp/<ime>`
 ## Produkcija
 
 - Na MyVesta poddomenu sa Let's Encrypt, iza nginx-a, sa proxy šablonom u kome je response buffering isključen. Ručne izmene nginx konfiguracije domena se gube.
-- Na serveru ručno napraviti `api/.env` i `api/upstreams.yaml`, a instalirati Node, pnpm i pm2.
+- Na serveru ručno napraviti `api/.env`, a instalirati Node, pnpm i pm2. Upstreamove dodati u admin aplikaciji.
 - Deploy: popuni `scripts/.env` (šablon `scripts/.env.example`), pa `python3 scripts/deploy.py` za dry run i `python3 scripts/deploy.py --go` za deploy.
 - Sačuvaj rezervnu kopiju `GATEWAY_ENCRYPTION_KEY`. Bez njega se sačuvani korisnički tokeni ne mogu dešifrovati.

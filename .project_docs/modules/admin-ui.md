@@ -1,0 +1,49 @@
+# Admin app (`ui/`)
+
+## Responsibility
+Separate Symfony web app where admins manage upstreams (MCP servers and REST APIs), users and their access. It shares the gateway's MariaDB database and `GATEWAY_ENCRYPTION_KEY`; it has no migrations of its own, the gateway owns the schema ([../database.md](../database.md)). The gateway reads every change on the next request, no restart.
+
+## Stack
+Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standalone binary (`bin/tailwind`, `assets/app.css` to `public/build/app.css`), PHP 8.4. Versions: [../tech-stack.md](../tech-stack.md).
+
+## Key files
+- `ui/src/Controller/`: `SecurityController` (login, logout, password), `UpstreamController`, `UserController`, `AccessController`, `HomeController` (`/` redirects to `/login`).
+- `ui/src/Security/`: `AdminAuthenticator`, `AdminUser`, `AdminUserProvider`, `LoginEntryPoint`, `MustChangePasswordSubscriber`, `PasswordHasher`.
+- `ui/src/Service/`: `UpstreamService`, `UserService`, `AccessService`, `PasswordChangeService`, `TokenRevoker`, `UserCredentials`.
+- `ui/src/Repository/`: `UpstreamRepository`, `UserRepository`, `AccessRepository`, `TokenRepository`.
+- `ui/src/Upstream/UpstreamInput.php`: form validation for an upstream row, `rest_config` accepted as YAML or JSON and stored as JSON.
+- `ui/src/Crypto/`: `SecretBox` (AES-256-GCM, same layout as the gateway), `Totp`.
+- `ui/src/Infrastructure/`: `ConnectionFactory`, `GatewayKey`.
+- `ui/config/packages/security.yaml`: `/login` and `/` public, everything else needs `ROLE_ADMIN`.
+
+## Routes
+- `GET|POST /login`: username, password and TOTP. Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.
+- `GET /logout`.
+- `GET|POST /password`: forced password change; `MustChangePasswordSubscriber` redirects every other page to it while `must_change_password` is set.
+- `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.
+- `GET|POST /upstreams/new`, `GET|POST /upstreams/{name}/edit`, `POST /upstreams/{name}/delete`: create, edit, delete an upstream.
+- `GET /users`, `POST /users`: list and create a user (temporary password and TOTP shown once).
+- `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`, `/admin` (toggle `is_admin`).
+- `GET|POST /users/{id}/access`: choose the upstreams a user may use.
+
+## Rules
+- A shared secret is sealed with `GATEWAY_ENCRYPTION_KEY` into `upstreams.secret`; an empty field on edit keeps the stored secret unless `auth_type` changed or none is stored. For `basic` the form takes user and password and stores `user:password`. Changing to `per_user` clears the shared secret.
+- Edit deletes the upstream's `user_credentials` when it becomes `shared` or its `auth_type` changes.
+- Delete revokes the tokens of every user with access, then deletes the row; grants and credentials go by cascade.
+- Token revocation (`TokenRevoker`, `TokenRepository::revokeUsers()`): in one transaction sets `revoked_at` on active refresh tokens, deletes unused auth codes and increments `users.token_generation`, which kills issued access tokens. Triggered by reset password, reset TOTP, disable, deleting an upstream, and removing access.
+- An admin cannot disable or remove admin rights from their own account.
+- The first admin comes from the gateway CLI: `pnpm user:create <username> --admin` in `app/api` ([users-cli.md](users-cli.md)).
+
+## Configuration
+`ui/.env` and `ui/.env.local`, both gitignored. Variables: `APP_ENV`, `APP_SECRET`, `APP_SHARE_DIR`, `DEFAULT_URI`, `DATABASE_URL`, `GATEWAY_ENCRYPTION_KEY` (same value as `app/api/.env`), `GATEWAY_PUBLIC_URL` (gateway public origin, for connector URLs), `LOGIN_LOCK_MINUTES`.
+
+## Run locally
+- `scripts/app-manager.sh start ui`: runs the `ui` service of `Dockers/docker-compose.yml` (PHP 8.4, host network, `ui/` mounted), which builds Tailwind, watches it and serves `public/` with `php -S 127.0.0.1:3011` (`UI_PORT`). Needs `ui/vendor/` and `ui/bin/tailwind`; setup in `ui/README.md`.
+- Run the gateway migrations first.
+- Production deploy is not covered by `scripts/deploy.py`.
+
+## Checks and tests
+- PHPStan level 8 on `src` and `tests` with `phpstan-symfony` (`ui/phpstan.dist.neon`).
+- Rector, PHP 8.4 set plus dead code, code quality and type declaration sets (`ui/rector.php`).
+- Deptrac layers (`ui/deptrac.yaml`): Controller uses Service and Security; Service uses Repository, Security, Upstream, Crypto, Infrastructure; Security uses Repository, Crypto, Infrastructure; Repository and Infrastructure use DBAL; Upstream and Crypto depend on nothing.
+- PHPUnit (`vendor/bin/phpunit`), database from `ui/.env.test.local` pointing at `mcp_gateway_test`. Tests: `ui/tests/Controller/` (Login, Upstream, User, Access, Home), `ui/tests/Upstream/UpstreamInputTest.php`, `ui/tests/Crypto/InteropTest.php` (opens secret boxes, verifies password hashes and TOTP codes made the gateway way), helper `ui/tests/Support/Db.php`.
