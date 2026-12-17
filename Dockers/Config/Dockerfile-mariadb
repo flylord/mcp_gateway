@@ -1,0 +1,3 @@
+FROM mariadb:latest
+
+USER 1000:1000

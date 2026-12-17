@@ -13,23 +13,26 @@ bin/tailwind -i assets/app.css -o public/build/app.css --minify
 `.env.local` (not committed):
 
 ```
-DATABASE_URL=mysql://<user>:<password>@127.0.0.1:3306/mcp_gateway
+DATABASE_URL=mysql://<user>:<password>@devdb:3306/mcp_gateway
 GATEWAY_ENCRYPTION_KEY=<same value as app/api/.env>
 GATEWAY_PUBLIC_URL=<gateway public origin, used for ChatGPT URLs>
 ```
 
 Tests use `.env.test.local` with `DATABASE_URL` pointing at `mcp_gateway_test`.
 
+The app runs in the `symfony` container on the shared `sharednet` network, so the database host is `devdb`.
+
 ## Run
 
-```
-php -S 127.0.0.1:3011 -t public
-```
+From the repo root: `scripts/app-manager.sh start ui` (Apache in `Dockers/docker-compose.yml`, http://localhost:11520, Tailwind built and watched). Every PHP command runs in the container: `docker compose -f Dockers/docker-compose.yml exec symfony <command>`.
 
-The first admin is created with `docker compose -f Dockers/docker-compose.yml run --rm ui bin/console app:admin:create <username>` from the repo root. It prints the temporary password, the TOTP URI and a QR code to scan.
+The first admin is created with `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <username>`. It prints the temporary password, the TOTP URI and a QR code to scan.
 
 ## Test
 
 ```
-vendor/bin/phpunit
+docker compose -f Dockers/docker-compose.yml exec symfony vendor/bin/phpunit
+docker compose -f Dockers/docker-compose.yml exec symfony vendor/bin/phpstan analyse
+docker compose -f Dockers/docker-compose.yml exec symfony vendor/bin/rector --dry-run
+docker compose -f Dockers/docker-compose.yml exec symfony vendor/bin/deptrac analyse
 ```

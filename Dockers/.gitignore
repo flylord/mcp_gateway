@@ -1,0 +1,8 @@
+mysql/
+mariadb/
+postgresql/
+storage/
+cache/
+bash_history
+logs/*.log
+.env

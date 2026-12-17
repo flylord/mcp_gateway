@@ -9,7 +9,7 @@ Run from `app/`:
 
 - `pnpm --filter @mcp-gateway/api migration:run`: build and apply pending migrations
 - `scripts/app-manager.sh start|stop|restart|status` (repo root): runs `start:dev` on the host on `PORT` from `app/api/.env` (default 3010), checks the devdb port first and waits for `GET /health`
-- `scripts/app-manager.sh start ui`: admin app in Docker on port 3011; its checks and tests: see [modules/admin-ui.md](modules/admin-ui.md)
+- `scripts/app-manager.sh start ui`: admin app in the Docker `symfony` service on port 11520; its checks and tests: see [modules/admin-ui.md](modules/admin-ui.md)
 - Admin CLI commands: see [modules/users-cli.md](modules/users-cli.md)
 
 ## Fake MCP upstream

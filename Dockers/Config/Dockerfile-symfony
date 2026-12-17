@@ -1,0 +1,40 @@
+FROM php:8.4-apache
+
+# Install WP-CLI (if WordPress)
+# No WP-CLI
+
+RUN apt-get update -y && apt-get install -y \
+    mc vim bash less wget openssh-client git \
+    libzip-dev zip libcurl4-openssl-dev libpng-dev libjpeg-dev libicu-dev
+
+# Install PHP extensions
+RUN docker-php-ext-install pdo pdo_mysql zip gd intl
+
+# Install Xdebug
+RUN pecl install xdebug-3.4.2 && docker-php-ext-enable xdebug
+
+# Copy Xdebug configuration
+COPY Config/xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+
+# Configure PHP settings
+RUN echo "memory_limit = 512M" > /usr/local/etc/php/conf.d/custom-php.ini && \
+    echo "max_execution_time = 300" >> /usr/local/etc/php/conf.d/custom-php.ini && \
+    echo "upload_max_filesize = 128M" >> /usr/local/etc/php/conf.d/custom-php.ini && \
+    echo "post_max_size = 128M" >> /usr/local/etc/php/conf.d/custom-php.ini
+
+RUN a2enmod rewrite
+COPY Config/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+
+SHELL ["/bin/bash", "-c"]
+
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
+
+ARG UID
+ARG GID
+ARG USER
+
+RUN groupadd -g ${GID} ${USER} || true
+RUN useradd -m -u ${UID} -g ${GID} -o -s /bin/bash ${USER} || true
+
+USER ${USER}

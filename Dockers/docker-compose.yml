@@ -1,13 +1,98 @@
-name: mcp_gateway
+# Docker Compose Specification (no version field required)
+# Uses modern Compose Spec format with extension fields and profiles
+
+name: mcp-gateway
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 10s
+  timeout: 5s
 
 services:
-  ui:
-    build: ./ui
-    image: mcp-gateway-ui:local
-    network_mode: host
-    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  db:
+    container_name: mcp-gateway-db
+    profiles: ["standalone"]
+    build:
+      context: .
+      dockerfile: ./Config/Dockerfile-mariadb
+    restart: unless-stopped
+    command: mariadbd --general-log=1 --general-log-file=/var/log/mysql/mysql-query-log.log
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      retries: 5
+      start_period: 30s
     volumes:
-      - ../ui:/app
+      - "./mariadb:/var/lib/mysql"
+      - "./storage:/var/tmp:rw"
+      - "./logs:/var/log/mysql:rw"
     environment:
-      UI_PORT: "${UI_PORT:-3011}"
-    command: sh -c 'bin/tailwind -i assets/app.css -o public/build/app.css && (bin/tailwind -i assets/app.css -o public/build/app.css --watch=always &) && exec php -S 127.0.0.1:$${UI_PORT} -t public'
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    user: "${UID}:${GID}"
+    networks:
+      - internal
+    ports:
+      - "${DB_PORT}:3306"
+
+  symfony:
+    container_name: mcp-gateway-symfony
+    build:
+      context: .
+      dockerfile: ./Config/Dockerfile-symfony
+      args:
+        UID: ${UID}
+        GID: ${GID}
+        USER: ${IMAGE_USER}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT}:80"
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "test -f /var/www/html/public/index.php || exit 1"]
+      retries: 5
+      start_period: 40s
+    volumes:
+      - "../ui:/var/www/html"
+      - "./storage:/var/tmp:rw"
+      - "./cache:/var/cache:rw"
+      - "./bash_history:/home/${IMAGE_USER}/.bash_history"
+    user: "${UID}:${GID}"
+    networks:
+      - internal
+      - sharednet
+
+  phpmyadmin:
+    container_name: mcp-gateway-phpmyadmin
+    profiles: ["standalone"]
+    image: phpmyadmin/phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PMA_PORT}:80"
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "test -f /var/www/html/index.php || exit 1"]
+      retries: 3
+      start_period: 20s
+    environment:
+      - PMA_ARBITRARY=1
+      - PMA_HOST=db
+      - PMA_PORT=3306
+      - PMA_USER=root
+      - PMA_PASSWORD=${DB_ROOT_PASSWORD}
+      - UPLOAD_LIMIT=512M
+    networks:
+      - internal
+
+
+
+
+networks:
+  internal:
+    name: mcp-gateway_internal
+  sharednet:
+    external: true

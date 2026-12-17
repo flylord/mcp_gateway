@@ -11,9 +11,9 @@ Gateway koji ChatGPT konektorima (OAuth) daje pristup tvojim MCP serverima i RES
    - `GATEWAY_ISSUER`: javni origin gatewaya (lokalno `http://localhost:3010`)
    - `GATEWAY_ENCRYPTION_KEY` i `GATEWAY_JWT_SIGNING_KEY`: svaki sa `openssl rand -base64 32`
 4. Migracije: `pnpm --filter @mcp-gateway/api migration:run`
-5. Prvi admin, iz root foldera: `docker compose -f Dockers/docker-compose.yml run --rm ui bin/console app:admin:create <korisnik>`. Ispisuje privremenu lozinku, TOTP URI i QR kod za skeniranje.
+5. Prvi admin, iz root foldera: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <korisnik>` (posle koraka 7). Ispisuje privremenu lozinku, TOTP URI i QR kod za skeniranje.
 6. Start: `scripts/app-manager.sh start`, provera na `GET /health`.
-7. Admin aplikacija: podešavanje u `ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker, PHP 8.4, port 3011).
+7. Admin aplikacija: podešavanje u `ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker `symfony` servis, PHP 8.4, Apache, http://localhost:11520).
 
 Ako konfiguracija ne valja, API se ne pokreće i ispiše sve greške.
 

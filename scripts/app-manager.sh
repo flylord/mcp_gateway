@@ -20,7 +20,8 @@ env_value() {
 API_PORT="$(env_value PORT 3010)"
 DB_HOST="$(env_value DATABASE_HOST 127.0.0.1)"
 DB_PORT="$(env_value DATABASE_PORT 3306)"
-UI_PORT="${UI_PORT:-3011}"
+UI_PORT="$(grep -E "^WEB_PORT=" "$PROJECT_ROOT/Dockers/.env" 2>/dev/null | cut -d= -f2)"
+UI_PORT="${UI_PORT:-11520}"
 
 if [ -t 1 ]; then
     GREEN='\033[0;32m'
@@ -184,19 +185,11 @@ status_api() {
 
 COMPOSE=(docker compose -f "$PROJECT_ROOT/Dockers/docker-compose.yml")
 
-ui_running() { [ -n "$("${COMPOSE[@]}" ps -q --status running ui 2>/dev/null)" ]; }
+ui_running() { [ -n "$("${COMPOSE[@]}" ps -q --status running symfony 2>/dev/null)" ]; }
 
 start_ui() {
     print_header "Start ui"
 
-    if [ ! -d "$UI_DIR/vendor" ]; then
-        print_fail "ui: vendor/ missing, run: ${COMPOSE[*]} run --rm ui composer install"
-        return 1
-    fi
-    if [ ! -x "$UI_DIR/bin/tailwind" ]; then
-        print_fail "ui: bin/tailwind missing, see ui/README.md"
-        return 1
-    fi
     if ui_running; then
         print_warn "ui: already running (port: $UI_PORT)"
         return 0
@@ -206,28 +199,37 @@ start_ui() {
         return 1
     fi
 
-    HOST_UID="$(id -u)" HOST_GID="$(id -g)" UI_PORT="$UI_PORT" "${COMPOSE[@]}" up -d --build ui > /dev/null 2>&1 || {
+    "${COMPOSE[@]}" up -d --build symfony > /dev/null 2>&1 || {
         print_fail "ui: docker compose up failed"
         return 1
     }
+    if [ ! -d "$UI_DIR/vendor" ]; then
+        "${COMPOSE[@]}" exec -T symfony composer install --no-interaction > /dev/null 2>&1
+    fi
+    if [ ! -x "$UI_DIR/bin/tailwind" ]; then
+        print_fail "ui: bin/tailwind missing, see ui/README.md"
+        return 1
+    fi
+    "${COMPOSE[@]}" exec -T symfony bin/tailwind -i assets/app.css -o public/build/app.css > /dev/null 2>&1
+    "${COMPOSE[@]}" exec -d symfony bin/tailwind -i assets/app.css -o public/build/app.css --watch=always
 
     local retries=0
     while [ $retries -lt 40 ]; do
         if curl -s -o /dev/null "http://127.0.0.1:$UI_PORT/login"; then
-            print_ok "ui: started in Docker, PHP 8.4 (port: $UI_PORT, logs: ${COMPOSE[*]} logs ui)"
+            print_ok "ui: started in Docker, PHP 8.4 (port: $UI_PORT, logs: ${COMPOSE[*]} logs symfony)"
             return 0
         fi
         retries=$((retries + 1))
         sleep 0.5
     done
-    print_fail "ui: failed to start (check: ${COMPOSE[*]} logs ui)"
+    print_fail "ui: failed to start (check: ${COMPOSE[*]} logs symfony)"
     return 1
 }
 
 stop_ui() {
     print_header "Stop ui"
     if ui_running; then
-        "${COMPOSE[@]}" stop ui > /dev/null 2>&1
+        "${COMPOSE[@]}" stop symfony > /dev/null 2>&1
         print_ok "ui: stopped (port: $UI_PORT)"
     else
         print_warn "ui: not running"
@@ -247,7 +249,7 @@ show_usage() {
     echo "Usage: $(basename "$0") {start|stop|restart|status} [api|ui|all]"
     echo ""
     echo "  api      NestJS gateway (port $API_PORT, from app/api/.env)"
-    echo "  ui       Symfony admin UI in Docker, PHP 8.4 (port $UI_PORT, override with UI_PORT)"
+    echo "  ui       Symfony admin UI in Docker, PHP 8.4 (port $UI_PORT, WEB_PORT in Dockers/.env)"
     echo "  all      Both (default); the database is the shared devdb"
 }
 
