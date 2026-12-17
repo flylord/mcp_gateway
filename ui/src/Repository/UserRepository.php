@@ -57,4 +57,56 @@ final readonly class UserRepository {
 
         return $hash === false ? null : (string) $hash;
     }
+
+    /** @return list<array<string, mixed>> */
+    public function all(): array {
+        return $this->db->fetchAllAssociative(
+            'SELECT u.id, u.username, u.is_admin, u.disabled, u.must_change_password, u.failed_logins,
+                    (u.locked_until IS NOT NULL AND u.locked_until > NOW(3)) AS locked,
+                    (SELECT GROUP_CONCAT(g.upstream_name ORDER BY g.upstream_name SEPARATOR \', \') FROM user_upstreams g WHERE g.user_id = u.id) AS upstreams
+             FROM users u ORDER BY u.username',
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    public function find(int $id): ?array {
+        $row = $this->db->fetchAssociative('SELECT id, username, is_admin, disabled FROM users WHERE id = ?', [$id]);
+
+        return $row ?: null;
+    }
+
+    public function usernameExists(string $username): bool {
+        return $this->db->fetchOne('SELECT 1 FROM users WHERE username = ?', [$username]) !== false;
+    }
+
+    public function insert(string $username, string $passwordHash, string $sealedTotp): int {
+        $this->db->insert('users', [
+            'username' => $username,
+            'password_hash' => $passwordHash,
+            'totp_secret' => $sealedTotp,
+            'must_change_password' => 1,
+        ]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function setTemporaryPassword(int $id, string $passwordHash): void {
+        $this->db->executeStatement('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', [$passwordHash, $id]);
+    }
+
+    public function setTotp(int $id, string $sealedTotp): void {
+        $this->db->executeStatement('UPDATE users SET totp_secret = ? WHERE id = ?', [$sealedTotp, $id]);
+    }
+
+    public function unlock(int $id): void {
+        $this->db->executeStatement('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', [$id]);
+    }
+
+    public function setDisabled(int $id, bool $disabled): void {
+        $this->db->executeStatement('UPDATE users SET disabled = ? WHERE id = ?', [(int) $disabled, $id]);
+    }
+
+    public function setAdmin(int $id, bool $admin): void {
+        $this->db->executeStatement('UPDATE users SET is_admin = ? WHERE id = ?', [(int) $admin, $id]);
+    }
 }
