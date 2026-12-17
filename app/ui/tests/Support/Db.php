@@ -11,7 +11,7 @@ use App\Security\PasswordHasher;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
-/** Test data on mcp_gateway_test; the schema comes from the gateway migrations. */
+/** Test data on mcp_gateway_test; the schema comes from migrations/. */
 final readonly class Db {
     public function __construct(private KernelBrowser $client) {
     }

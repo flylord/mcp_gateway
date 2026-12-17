@@ -30,3 +30,35 @@ services:
 
     App\Infrastructure\GatewayKey:
         arguments: ['%env(GATEWAY_ENCRYPTION_KEY)%']
+
+    Doctrine\Migrations\DependencyFactory:
+        factory: ['App\Infrastructure\MigrationsFactory', 'create']
+        arguments: ['@Doctrine\DBAL\Connection', '%kernel.project_dir%/migrations']
+
+    Doctrine\Migrations\Tools\Console\Command\MigrateCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:migrate']
+        tags: [{ name: console.command, command: 'doctrine:migrations:migrate' }]
+
+    Doctrine\Migrations\Tools\Console\Command\StatusCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:status']
+        tags: [{ name: console.command, command: 'doctrine:migrations:status' }]
+
+    Doctrine\Migrations\Tools\Console\Command\GenerateCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:generate']
+        tags: [{ name: console.command, command: 'doctrine:migrations:generate' }]
+
+    Doctrine\Migrations\Tools\Console\Command\ExecuteCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:execute']
+        tags: [{ name: console.command, command: 'doctrine:migrations:execute' }]
+
+    Doctrine\Migrations\Tools\Console\Command\VersionCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:version']
+        tags: [{ name: console.command, command: 'doctrine:migrations:version' }]
+
+    Doctrine\Migrations\Tools\Console\Command\ListCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:list']
+        tags: [{ name: console.command, command: 'doctrine:migrations:list' }]
+
+    Doctrine\Migrations\Tools\Console\Command\CurrentCommand:
+        arguments: ['@Doctrine\Migrations\DependencyFactory', 'doctrine:migrations:current']
+        tags: [{ name: console.command, command: 'doctrine:migrations:current' }]

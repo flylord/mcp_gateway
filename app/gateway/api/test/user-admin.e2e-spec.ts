@@ -6,7 +6,7 @@ import { UserAdmin } from '../src/cli/user-admin.js';
 import { open } from '../src/crypto/secret-box.js';
 import { loadDatabaseEnv } from '../src/database/database-env.js';
 import { createDataSource } from '../src/database/data-source.js';
-import { runMigrations } from '../src/database/migrations-runner.js';
+import { migrateTestDatabase } from './support/schema.js';
 
 const testDatabase = process.env.DATABASE_TEST_URL;
 const describeDb = testDatabase ? describe : describe.skip;
@@ -31,7 +31,7 @@ describeDb('UserAdmin on MariaDB', () => {
 
   beforeAll(async () => {
     const env = loadDatabaseEnv(process.env, 'DATABASE_TEST_URL');
-    await runMigrations(env);
+    await migrateTestDatabase();
     db = createDataSource(env);
     await db.initialize();
     admin = new UserAdmin(db, { encryptionKey: key, issuer: 'https://gw.example.com' });

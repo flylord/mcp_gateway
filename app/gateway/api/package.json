@@ -16,8 +16,6 @@
     "user:grant": "pnpm run cli user:grant",
     "user:revoke": "pnpm run cli user:revoke",
     "tokens:revoke-all": "pnpm run cli tokens:revoke-all",
-    "migration:run": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/database/run-migrations.js",
-    "migration:prod": "node --env-file-if-exists=.env dist/database/run-migrations.js",
     "start": "node dist/main.js",
     "start:dev": "tsc -p tsconfig.build.json && node --watch --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",

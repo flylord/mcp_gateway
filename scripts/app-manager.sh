@@ -247,8 +247,19 @@ status_ui() {
     echo "  UI:      http://localhost:$UI_PORT"
 }
 
+migrate_db() {
+    local key=DATABASE_URL url
+    if [ "$1" = test ]; then key=DATABASE_TEST_URL; fi
+    url="$(env_value "$key" "")"
+    if [ -z "$url" ]; then print_fail "$key is not set in $API_ENV"; exit 1; fi
+    if ! ui_running; then print_fail "ui is not running; start it with: $(basename "$0") start ui"; exit 1; fi
+    url="$(echo "$url" | sed -E 's#@(127\.0\.0\.1|localhost):#@devdb:#')"
+    "${COMPOSE[@]}" exec -T -e DATABASE_URL="$url" symfony php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+}
+
 show_usage() {
     echo "Usage: $(basename "$0") {start|stop|restart|status} [api|ui|all]"
+    echo "       $(basename "$0") migrate [dev|test]"
     echo ""
     echo "  api      NestJS gateway (port $API_PORT, from app/gateway/api/.env)"
     echo "  ui       Symfony admin UI in Docker, PHP 8.4 (port $UI_PORT, WEB_PORT in Dockers/.env)"
@@ -257,6 +268,13 @@ show_usage() {
 
 COMMAND="${1:-}"
 TARGET="${2:-all}"
+
+if [ "$COMMAND" = migrate ]; then
+    case "${2:-dev}" in
+        dev|test) migrate_db "${2:-dev}"; exit 0 ;;
+        *) echo "Unknown database: $2"; show_usage; exit 1 ;;
+    esac
+fi
 
 case "$TARGET" in
     api|ui|all) ;;
