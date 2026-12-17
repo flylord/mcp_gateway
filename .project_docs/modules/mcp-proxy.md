@@ -13,7 +13,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstr
 
 ## Behavior
 1. Any method is forwarded with global `fetch` (`redirect: manual`); POST sends `req.rawBody` byte for byte. `main.ts` creates the app with `rawBody: true`; without it the proxy falls back to the unread stream or `JSON.stringify(req.body)`.
-2. Request headers sent: only `Content-Type`, `Accept`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Last-Event-ID`, plus the credential header from `UpstreamAuthorization` (`CredentialHeader` `{ name, value }`: `Authorization`, or the configured header for `api_key`). The incoming gateway token, `Origin` and cookies are never sent.
+2. Request headers sent: only `Content-Type`, `Accept`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Mcp-Method`, `Mcp-Name`, `Last-Event-ID`, plus the credential header from `UpstreamAuthorization` (`CredentialHeader` `{ name, value }`: `Authorization`, or the configured header for `api_key`). The incoming gateway token, `Origin` and cookies are never sent.
 3. Response: upstream status unchanged; headers `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version`; for `text/event-stream` also `Cache-Control: no-cache` and `X-Accel-Buffering: no`. Headers are flushed at once and the body is piped without buffering (JSON and SSE, including the long lived GET stream).
 4. Client disconnect aborts the upstream request.
 5. Connection failure before a response: 502 `{"error":"upstream_unavailable"}`, no upstream URL in the body.

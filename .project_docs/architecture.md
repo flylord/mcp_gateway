@@ -14,3 +14,7 @@
 Run `pm2 logs mcp-gateway --lines 100` and follow `[Connection]`. The middleware in `app/gateway/api/src/connection-log.ts` records OAuth discovery, authorize, login, token, credential page and MCP requests on response close. Each line includes method, route, HTTP status (or no_response), elapsed milliseconds and, where available, numeric user ID, recognized RPC method and outcome. Interrupted connections are marked. MCP GET also logs immediately because SSE can remain open. Health checks are excluded.
 
 For a new connection look for login_required, code_issued (or access_denied), token_issued, then initialize and tools/list. A first unauthenticated 401 is expected. missing_credential can accompany HTTP 200. HTTP success alone does not establish JSON-RPC success. The logger never dumps query strings, headers, bodies or redirect locations. Keep token failure descriptions constant and free of input data.
+
+For modern MCP, look for server/discover followed by tools/list. POST logs include the protocol date when valid and indicate whether Mcp-Method was supplied. The proxy passes Mcp-Method and Mcp-Name through unchanged for upstream validation.
+
+Each Connection line includes ip=. For loopback peers the gateway accepts a single valid IPv4 or IPv6 address from X-Real-IP, overwritten by the supplied nginx templates. Otherwise it uses the socket peer. Keep direct access to the gateway port restricted to trusted processes. The IP on server-to-server requests belongs to the calling service.

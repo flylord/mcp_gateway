@@ -89,6 +89,25 @@ describeDb('/mcp/<name> proxy', () => {
     expect(forwarded.headers.accept).toBe(accept);
   });
 
+  it('passes modern discovery and tool headers through for upstream validation', async () => {
+    for (const method of ['server/discover', 'tools/call']) {
+      const params = {
+        _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} },
+        ...(method === 'tools/call' ? { name: 'echo', arguments: { text: 'hi' } } : {}),
+      };
+      const post = request(app.getHttpServer()).post('/mcp/plain')
+        .set('Authorization', tokenFor('plain')).set('Accept', accept)
+        .set('Mcp-Protocol-Version', '2026-07-28').set('Mcp-Method', method);
+      if (method === 'tools/call') post.set('Mcp-Name', 'echo');
+      await post.send({ jsonrpc: '2.0', id: 1, method, params });
+      const forwarded = plain.requests.at(-1)!;
+      expect(forwarded.headers['mcp-method']).toBe(method);
+      expect(forwarded.headers['mcp-name']).toBe(method === 'tools/call' ? 'echo' : undefined);
+      expect(forwarded.headers['mcp-protocol-version']).toBe('2026-07-28');
+      expect(forwarded.body).toMatchObject({ method, params });
+    }
+  });
+
   it('passes the upstream status through for a GET on a stateless upstream', async () => {
     const response = await request(app.getHttpServer()).get('/mcp/plain').set('Authorization', tokenFor('plain')).set('Accept', 'text/event-stream');
     expect(response.status).toBe(405);

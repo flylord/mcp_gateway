@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { CredentialHeader } from './upstream-authorization.js';
 
-const FORWARDED_REQUEST = ['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id'] as const;
+const FORWARDED_REQUEST = ['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'mcp-method', 'mcp-name', 'last-event-id'] as const;
 const FORWARDED_RESPONSE = ['content-type', 'mcp-session-id', 'mcp-protocol-version'] as const;
 
 /** Headers sent upstream: the MCP allowlist plus the upstream credential, never the incoming token or Origin. */
