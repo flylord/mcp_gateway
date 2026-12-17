@@ -45,3 +45,8 @@ The proxy never forwards `Origin` (`requestHeaders()` in `app/api/src/mcp/proxy-
 Result type `Upstream` carries no secret; it has `updatedAt` from the row.
 
 The loaded `GatewayConfig` is injected into Nest through the `GATEWAY_CONFIG` provider of `AppModule.forRoot(config)`.
+
+## Production layout
+
+- `scripts/deploy.py` deploys the gateway (`app/`) to `REMOTE_GATEWAY_PATH` (mcp-gateway.mybench.net) and the admin (`ui/`) to `REMOTE_UI_PATH` (mcp-admin.mybench.net). The admin domain's document root is `public_html/public`.
+- Both read one file, `REMOTE_GATEWAY_PATH/.env.prod`, which lives only on the server and is never synced. pm2 loads it via `node_args` in `app/ecosystem.config.cjs`; on the admin's server copy, deploy replaces `.env` with a symlink to it and never uploads the committed `.env`. No `.env.local` is used in production. The file must set `APP_ENV=prod`, `APP_SECRET`, `DATABASE_URL` and the `DATABASE_*` keys for the API, plus the `GATEWAY_*` keys and `LOGIN_LOCK_MINUTES`.

@@ -12,3 +12,4 @@ scripts/.env
 .pids/
 .logs/
 !.env.example
+hosting/

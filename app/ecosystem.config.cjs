@@ -4,7 +4,7 @@ module.exports = {
       name: 'mcp-gateway',
       cwd: __dirname + '/api',
       script: 'dist/main.js',
-      node_args: '--env-file-if-exists=.env',
+      node_args: '--env-file-if-exists=' + __dirname + '/.env.prod',
       exec_mode: 'fork',
       instances: 1,
       autorestart: true,
