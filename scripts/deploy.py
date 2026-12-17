@@ -94,7 +94,8 @@ def ui_post_deploy_command(ui_path, gateway_path):
         "set -e; "
         f"test -f {env_file}; "
         f"cd {ui} && "
-        f"ln -sfn {env_file} .env && "
+        "rm -f .env && "
+        f"cp {env_file} .env && "
         "APP_ENV=prod composer install --no-dev --optimize-autoloader --no-interaction && "
         "APP_ENV=prod php bin/console cache:clear"
     )
