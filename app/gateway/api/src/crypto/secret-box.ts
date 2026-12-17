@@ -17,5 +17,9 @@ export function open(key: Buffer, box: Buffer, aad?: Buffer): Buffer {
   const decipher = createDecipheriv('aes-256-gcm', key, box.subarray(0, IV_BYTES));
   if (aad) decipher.setAAD(aad);
   decipher.setAuthTag(box.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-  return Buffer.concat([decipher.update(box.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]);
+  try {
+    return Buffer.concat([decipher.update(box.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]);
+  } catch (error) {
+    throw new Error('Sealed data cannot be decrypted: GATEWAY_ENCRYPTION_KEY is not the key it was sealed with, or the data was changed', { cause: error });
+  }
 }

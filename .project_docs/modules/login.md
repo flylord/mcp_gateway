@@ -21,6 +21,7 @@ Server rendered sign in for a pending `/authorize` request: username, password, 
 
 ## Lockout
 - Wrong password or code on an active, unlocked user increments `failed_logins`; reaching 5 sets `locked_until` to now plus `LOGIN_LOCK_MINUTES`. A failure after an expired lock restarts the count at 1.
+- A TOTP secret that cannot be decrypted (sealed under another `GATEWAY_ENCRYPTION_KEY`) counts as a wrong code: 401 for the user, a failure counted, and one `LoginService` error line in the log naming the user id and username, the decryption error and the fix (matching key, or `user:reset-totp`).
 - Success resets `failed_logins` and `locked_until`. `user:unlock` clears the lock early.
 
 ## Headers
@@ -31,4 +32,4 @@ All responses: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Pol
 - Pending requests and password change tickets are in memory and lost on restart.
 
 ## Tests
-`app/gateway/api/test/login.e2e-spec.ts`; `verifyTotp` in `app/gateway/api/src/auth/totp.spec.ts`.
+`app/gateway/api/test/login.e2e-spec.ts`; `verifyTotp` in `app/gateway/api/src/auth/totp.spec.ts`; the undecryptable TOTP secret in `app/gateway/api/src/auth/login-service.spec.ts`.

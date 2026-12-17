@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { open } from '../crypto/secret-box.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -25,6 +26,7 @@ export class LoginService {
   constructor(
     private readonly db: DataSource,
     private readonly options: { encryptionKey: Buffer; lockMinutes: number; now?: () => number },
+    private readonly logger: Pick<Logger, 'error'> = new Logger(LoginService.name),
   ) {
     this.dummyHash = hashPassword('dummy password for timing');
   }
@@ -43,13 +45,27 @@ export class LoginService {
     }
     if (Number(row.disabled) === 1 || Number(row.locked) === 1) return { ok: false };
     const passwordOk = await verifyPassword(row.password_hash, password);
-    const totpOk = row.totp_secret !== null && verifyTotp(open(this.options.encryptionKey, row.totp_secret), totp, (this.options.now ?? Date.now)());
+    const totpOk = row.totp_secret !== null && this.totpMatches(row, row.totp_secret, totp);
     if (!passwordOk || !totpOk) {
       await this.recordFailure(row.id);
       return { ok: false };
     }
     await this.db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', [row.id]);
     return { ok: true, user: { id: row.id, username: row.username }, mustChangePassword: Number(row.must_change_password) === 1 };
+  }
+
+  private totpMatches(row: UserRow, sealed: Buffer, totp: string): boolean {
+    let secret: Buffer;
+    try {
+      secret = open(this.options.encryptionKey, sealed);
+    } catch (error) {
+      this.logger.error(
+        `Login refused for user ${row.id} (${row.username}): TOTP secret cannot be decrypted (${(error as Error).message}). ` +
+          'Make GATEWAY_ENCRYPTION_KEY match the admin app, or reset this user\'s TOTP.',
+      );
+      return false;
+    }
+    return verifyTotp(secret, totp, (this.options.now ?? Date.now)());
   }
 
   /** Returns an error message, or undefined once the password is changed. */
