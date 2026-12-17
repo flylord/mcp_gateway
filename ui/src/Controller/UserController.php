@@ -68,12 +68,12 @@ final class UserController extends AbstractController {
     }
 
     #[Route('/users/{id}/disable', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function disable(Request $request, int $id): Response {
+    public function disable(Request $request, int $id): \Symfony\Component\HttpFoundation\RedirectResponse {
         return $this->setDisabled($request, $id, true);
     }
 
     #[Route('/users/{id}/enable', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function enable(Request $request, int $id): Response {
+    public function enable(Request $request, int $id): \Symfony\Component\HttpFoundation\RedirectResponse {
         return $this->setDisabled($request, $id, false);
     }
 
