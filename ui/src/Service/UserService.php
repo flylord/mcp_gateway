@@ -10,6 +10,7 @@ use App\Infrastructure\GatewayKey;
 use App\Repository\UserRepository;
 use App\Security\PasswordHasher;
 use Endroid\QrCode\Builder\Builder;
+use Endroid\QrCode\Writer\ConsoleWriter;
 use Endroid\QrCode\Writer\SvgWriter;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -35,7 +36,7 @@ final readonly class UserService {
     }
 
     /** @return array{error: string|null, credentials: UserCredentials|null} */
-    public function create(string $username): array {
+    public function create(string $username, bool $admin = false): array {
         if (preg_match(self::USERNAME_PATTERN, $username) !== 1) {
             return ['error' => 'The username must be 2 to 64 lowercase letters, digits, ".", "_" or "-", starting with a letter or digit.', 'credentials' => null];
         }
@@ -44,7 +45,7 @@ final readonly class UserService {
         }
         $password = PasswordHasher::generate();
         $totp = Totp::generateSecret();
-        $this->users->insert($username, PasswordHasher::hash($password), SecretBox::seal($this->key->bytes, $totp));
+        $this->users->insert($username, PasswordHasher::hash($password), SecretBox::seal($this->key->bytes, $totp), $admin);
 
         return ['error' => null, 'credentials' => new UserCredentials($username, $password, $this->totpUri($username, $totp), $this->qr($username, $totp))];
     }
@@ -97,6 +98,11 @@ final readonly class UserService {
         $this->users->setAdmin((int) $user['id'], (int) $user['is_admin'] !== 1);
 
         return null;
+    }
+
+    /** The QR code of a TOTP URI drawn with block characters, for a terminal. */
+    public function terminalQr(string $totpUri): string {
+        return (new Builder(writer: new ConsoleWriter(), data: $totpUri, margin: 2))->build()->getString();
     }
 
     private function totpUri(string $username, string $totp): string {

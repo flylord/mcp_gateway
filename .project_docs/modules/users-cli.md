@@ -1,7 +1,7 @@
 # Users and admin CLI
 
 ## Responsibility
-Admin management of gateway users, their upstream grants and their OAuth tokens. Login and lockout counting live in [login.md](login.md). The admin app ([admin-ui.md](admin-ui.md)) offers the same user and access operations on the web; the CLI is still needed for the first admin.
+Admin management of gateway users, their upstream grants and their OAuth tokens. Login and lockout counting live in [login.md](login.md). The admin app ([admin-ui.md](admin-ui.md)) offers the same user and access operations on the web, plus admin rights. Admins are created only by the admin app (`bin/console app:admin:create`); this CLI creates plain users.
 
 ## Entry points and key files
 - `app/api/src/cli/main.ts`: CLI entry. Calls `loadConfig()` (needs `.env`), opens a TypeORM `DataSource`, runs one command, exits 1 with `[FAIL] <message>` on error.
@@ -14,12 +14,11 @@ Admin management of gateway users, their upstream grants and their OAuth tokens.
 ## Commands
 Run in `app/api` as `pnpm <command>` (each builds first, then runs `dist/cli/main.js`):
 
-- `user:create <username> [--admin]`: `--admin` sets `users.is_admin`, needed to sign in to the admin app. Prints a temporary password and the TOTP URI. Username `^[a-z0-9][a-z0-9._-]{1,63}$`.
+- `user:create <username>`: plain user, `is_admin` stays 0. Prints a temporary password and the TOTP URI. Username `^[a-z0-9][a-z0-9._-]{1,63}$`.
 - `user:reset-password <username>`: new temporary password, sets `must_change_password`, clears failed logins and lock.
 - `user:reset-totp <username>`: new TOTP secret, prints URI.
 - `user:disable <username>`: sets `disabled`, revokes the user's tokens (refresh, codes, access). `user:enable <username>` clears it.
 - `user:unlock <username>`: `failed_logins = 0`, `locked_until = NULL`.
-- `user:set-admin <username> <0|1>`: sets or clears `is_admin`.
 - `user:list`: username, status (active/disabled, admin, locked), failed logins, upstreams, created time.
 - `user:grant <username> <upstream>`: upstream must exist in the `upstreams` table; idempotent.
 - `user:revoke <username> <upstream>`: removes the grant; reports when none existed.

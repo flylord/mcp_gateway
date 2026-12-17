@@ -26,7 +26,7 @@ Tests use `.env.test.local` with `DATABASE_URL` pointing at `mcp_gateway_test`.
 php -S 127.0.0.1:3011 -t public
 ```
 
-The first admin is created with the gateway CLI: `pnpm user:create <username> --admin` in `app/api`.
+The first admin is created with `docker compose -f Dockers/docker-compose.yml run --rm ui bin/console app:admin:create <username>` from the repo root. It prints the temporary password, the TOTP URI and a QR code to scan.
 
 ## Test
 

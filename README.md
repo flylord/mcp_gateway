@@ -11,7 +11,7 @@ Gateway koji ChatGPT konektorima (OAuth) daje pristup tvojim MCP serverima i RES
    - `GATEWAY_ISSUER`: javni origin gatewaya (lokalno `http://localhost:3010`)
    - `GATEWAY_ENCRYPTION_KEY` i `GATEWAY_JWT_SIGNING_KEY`: svaki sa `openssl rand -base64 32`
 4. Migracije: `pnpm --filter @mcp-gateway/api migration:run`
-5. Prvi admin, u `app/api`: `pnpm user:create <korisnik> --admin`. Ispisuje privremenu lozinku i TOTP URI.
+5. Prvi admin, iz root foldera: `docker compose -f Dockers/docker-compose.yml run --rm ui bin/console app:admin:create <korisnik>`. Ispisuje privremenu lozinku, TOTP URI i QR kod za skeniranje.
 6. Start: `scripts/app-manager.sh start`, provera na `GET /health`.
 7. Admin aplikacija: podešavanje u `ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker, PHP 8.4, port 3011).
 
@@ -35,9 +35,10 @@ U admin aplikaciji na `/users`: kreiranje, reset lozinke i TOTP, otključavanje,
 
 Isto preko CLI u `app/api`:
 
-- `pnpm user:create <korisnik> [--admin]`: ispisuje privremenu lozinku i TOTP URI za aplikaciju za autentifikaciju.
+- `pnpm user:create <korisnik>`: običan korisnik, bez admin prava; ispisuje privremenu lozinku i TOTP URI za aplikaciju za autentifikaciju.
 - `pnpm user:grant <korisnik> <upstream>`: bez ovoga korisnik ne vidi nijedan upstream.
-- Ostalo: `user:set-admin <korisnik> <0|1>`, `user:list`, `user:reset-password`, `user:reset-totp`, `user:disable`, `user:enable`, `user:unlock`, `user:revoke`, `tokens:revoke-all [korisnik]`.
+- Admin prava se daju i oduzimaju na strani Users u admin UI-ju.
+- Ostalo: `user:list`, `user:reset-password`, `user:reset-totp`, `user:disable`, `user:enable`, `user:unlock`, `user:revoke`, `tokens:revoke-all [korisnik]`.
 
 Pri prvoj prijavi korisnik menja lozinku. Zatim na `/tokens` unosi tokene za `per_user` upstreamove i klikne Proveri.
 

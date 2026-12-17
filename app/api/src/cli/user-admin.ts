@@ -27,17 +27,20 @@ export class UserAdmin {
     private readonly options: UserAdminOptions,
   ) {}
 
-  async createUser(username: string, admin = false): Promise<{ password: string; totpUri: string }> {
-    if (!USERNAME.test(username)) throw new Error(`Invalid username: ${username} (lowercase letters, digits, . _ -, 2 to 64 characters)`);
+  async createUser(username: string): Promise<{ password: string; totpUri: string }> {
+    if (!USERNAME.test(username)) {
+      throw new Error(`Invalid username: ${username} (lowercase letters, digits, . _ -, 2 to 64 characters)`);
+    }
     const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
-    if (existing.length > 0) throw new Error(`User already exists: ${username}`);
+    if (existing.length > 0) {
+      throw new Error(`User already exists: ${username}`);
+    }
     const password = generatePassword();
     const secret = generateTotpSecret();
-    await this.db.query('INSERT INTO users (username, password_hash, totp_secret, is_admin) VALUES (?, ?, ?, ?)', [
+    await this.db.query('INSERT INTO users (username, password_hash, totp_secret) VALUES (?, ?, ?)', [
       username,
       await hashPassword(password),
       seal(this.options.encryptionKey, secret),
-      admin ? 1 : 0,
     ]);
     return { password, totpUri: totpUri(secret, username, this.options.issuer) };
   }
@@ -85,10 +88,6 @@ export class UserAdmin {
       upstream,
     ]);
     return result.affectedRows > 0;
-  }
-
-  async setAdmin(username: string, admin: boolean): Promise<void> {
-    await this.db.query('UPDATE users SET is_admin = ? WHERE id = ?', [admin ? 1 : 0, await this.userId(username)]);
   }
 
   async list(): Promise<UserSummary[]> {

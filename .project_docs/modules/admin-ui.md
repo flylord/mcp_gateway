@@ -8,6 +8,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 
 ## Key files
 - `ui/src/Controller/`: `SecurityController` (login, logout, password), `UpstreamController`, `UserController`, `AccessController`, `HomeController` (`/` redirects to `/login`).
+- `ui/src/Command/CreateAdminCommand.php`: console command `app:admin:create <username>`, creates an admin through `UserService::create()` and prints the credentials with a terminal QR code (`UserService::terminalQr()`).
 - `ui/src/Security/`: `AdminAuthenticator`, `AdminUser`, `AdminUserProvider`, `LoginEntryPoint`, `MustChangePasswordSubscriber`, `PasswordHasher`.
 - `ui/src/Service/`: `UpstreamService`, `UserService`, `AccessService`, `PasswordChangeService`, `TokenRevoker`, `UserCredentials`.
 - `ui/src/Repository/`: `UpstreamRepository`, `UserRepository`, `AccessRepository`, `TokenRepository`.
@@ -32,7 +33,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - Delete revokes the tokens of every user with access, then deletes the row; grants and credentials go by cascade.
 - Token revocation (`TokenRevoker`, `TokenRepository::revokeUsers()`): in one transaction sets `revoked_at` on active refresh tokens, deletes unused auth codes and increments `users.token_generation`, which kills issued access tokens. Triggered by reset password, reset TOTP, disable, deleting an upstream, and removing access.
 - An admin cannot disable or remove admin rights from their own account.
-- The first admin comes from the gateway CLI: `pnpm user:create <username> --admin` in `app/api` ([users-cli.md](users-cli.md)).
+- Admins are created by the console command `app:admin:create <username>` (`ui/src/Command/CreateAdminCommand.php`), run in Docker: `docker compose -f Dockers/docker-compose.yml run --rm ui bin/console app:admin:create <username>`. It prints the temporary password, the TOTP URI and the QR code drawn in the terminal. Later admins can also be made on the Users page (Make admin).
 
 ## Configuration
 `ui/.env` and `ui/.env.local`, both gitignored. Variables: `APP_ENV`, `APP_SECRET`, `APP_SHARE_DIR`, `DEFAULT_URI`, `DATABASE_URL`, `GATEWAY_ENCRYPTION_KEY` (same value as `app/api/.env`), `GATEWAY_PUBLIC_URL` (gateway public origin, for connector URLs), `LOGIN_LOCK_MINUTES`.
