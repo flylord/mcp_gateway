@@ -27,7 +27,7 @@
         {{ f.error(errors, 'type') }}
     </label>
     <label class="label">URL
-        <input name="url" type="url" value="{{ values.url|default('') }}" required class="{{ input }}" placeholder="https://example.com/mcp">
+        <input name="url" type="url" autocomplete="off" value="{{ values.url|default('') }}" required class="{{ input }}" placeholder="https://example.com/mcp">
         {{ f.error(errors, 'url') }}
     </label>
     <div class="grid gap-4 sm:grid-cols-2">
@@ -54,7 +54,7 @@
     <div data-show="shared" class="space-y-5">
         {% set keep = current and current.secret %}
         <label class="label" data-show="token">Token
-            <input name="secret" type="password" autocomplete="off" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep the stored token' }}">
+            <input name="secret" type="password" autocomplete="new-password" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep the stored token' }}">
             {{ f.error(errors, 'secret') }}
         </label>
         <div class="grid gap-4 sm:grid-cols-2" data-show="basic">
@@ -63,7 +63,7 @@
                 {{ f.error(errors, 'basic_user') }}
             </label>
             <label class="label">Password
-                <input name="basic_password" type="password" autocomplete="off" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep' }}">
+                <input name="basic_password" type="password" autocomplete="new-password" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep' }}">
                 {{ f.error(errors, 'basic_password') }}
             </label>
         </div>
