@@ -7,6 +7,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_ROOT="$PROJECT_ROOT/app"
 API_DIR="$APP_ROOT/api"
 API_ENV="$API_DIR/.env"
+UI_DIR="$PROJECT_ROOT/ui"
 PID_DIR="$PROJECT_ROOT/.pids"
 LOG_DIR="$PROJECT_ROOT/.logs"
 
@@ -19,6 +20,7 @@ env_value() {
 API_PORT="$(env_value PORT 3010)"
 DB_HOST="$(env_value DATABASE_HOST 127.0.0.1)"
 DB_PORT="$(env_value DATABASE_PORT 3306)"
+UI_PORT="${UI_PORT:-3011}"
 
 if [ -t 1 ]; then
     GREEN='\033[0;32m'
@@ -42,7 +44,7 @@ print_warn() { echo -e "  ${YELLOW}[WARN]${NC} $1"; }
 PID_FILE="$PID_DIR/api.pid"
 LOG_FILE="$LOG_DIR/api.log"
 
-get_saved_pid() { [ -f "$PID_FILE" ] && cat "$PID_FILE" || true; }
+get_saved_pid() { [ -f "${1:-$PID_FILE}" ] && cat "${1:-$PID_FILE}" || true; }
 
 is_process_running() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
 
@@ -180,26 +182,93 @@ status_api() {
     echo "  Health:  http://localhost:$API_PORT/health"
 }
 
+COMPOSE=(docker compose -f "$PROJECT_ROOT/Dockers/docker-compose.yml")
+
+ui_running() { [ -n "$("${COMPOSE[@]}" ps -q --status running ui 2>/dev/null)" ]; }
+
+start_ui() {
+    print_header "Start ui"
+
+    if [ ! -d "$UI_DIR/vendor" ]; then
+        print_fail "ui: vendor/ missing, run: ${COMPOSE[*]} run --rm ui composer install"
+        return 1
+    fi
+    if [ ! -x "$UI_DIR/bin/tailwind" ]; then
+        print_fail "ui: bin/tailwind missing, see ui/README.md"
+        return 1
+    fi
+    if ui_running; then
+        print_warn "ui: already running (port: $UI_PORT)"
+        return 0
+    fi
+    if is_port_in_use "$UI_PORT"; then
+        print_fail "ui: port $UI_PORT already in use (PID: $(get_port_pid "$UI_PORT"))"
+        return 1
+    fi
+
+    HOST_UID="$(id -u)" HOST_GID="$(id -g)" UI_PORT="$UI_PORT" "${COMPOSE[@]}" up -d --build ui > /dev/null 2>&1 || {
+        print_fail "ui: docker compose up failed"
+        return 1
+    }
+
+    local retries=0
+    while [ $retries -lt 40 ]; do
+        if curl -s -o /dev/null "http://127.0.0.1:$UI_PORT/login"; then
+            print_ok "ui: started in Docker, PHP 8.4 (port: $UI_PORT, logs: ${COMPOSE[*]} logs ui)"
+            return 0
+        fi
+        retries=$((retries + 1))
+        sleep 0.5
+    done
+    print_fail "ui: failed to start (check: ${COMPOSE[*]} logs ui)"
+    return 1
+}
+
+stop_ui() {
+    print_header "Stop ui"
+    if ui_running; then
+        "${COMPOSE[@]}" stop ui > /dev/null 2>&1
+        print_ok "ui: stopped (port: $UI_PORT)"
+    else
+        print_warn "ui: not running"
+    fi
+}
+
+status_ui() {
+    if ui_running; then
+        print_ok "ui: running in Docker (port: $UI_PORT)"
+    else
+        print_warn "ui: not running (port: $UI_PORT)"
+    fi
+    echo "  UI:      http://localhost:$UI_PORT"
+}
+
 show_usage() {
-    echo "Usage: $(basename "$0") {start|stop|restart|status} [api|all]"
+    echo "Usage: $(basename "$0") {start|stop|restart|status} [api|ui|all]"
     echo ""
     echo "  api      NestJS gateway (port $API_PORT, from app/api/.env)"
-    echo "  all      Same as api (default); the database is the shared devdb"
+    echo "  ui       Symfony admin UI in Docker, PHP 8.4 (port $UI_PORT, override with UI_PORT)"
+    echo "  all      Both (default); the database is the shared devdb"
 }
 
 COMMAND="${1:-}"
 TARGET="${2:-all}"
 
 case "$TARGET" in
-    api|all) ;;
+    api|ui|all) ;;
     *) echo "Unknown target: $TARGET"; show_usage; exit 1 ;;
 esac
 
+want() { [ "$TARGET" = all ] || [ "$TARGET" = "$1" ]; }
+
 case "$COMMAND" in
-    start) start_api ;;
-    stop) stop_api ;;
-    restart) stop_api; sleep 1; start_api ;;
-    status) status_api ;;
+    start) if want api; then start_api; fi; if want ui; then start_ui; fi ;;
+    stop) if want ui; then stop_ui; fi; if want api; then stop_api; fi ;;
+    restart)
+        if want ui; then stop_ui; fi; if want api; then stop_api; fi
+        sleep 1
+        if want api; then start_api; fi; if want ui; then start_ui; fi ;;
+    status) status_api; if [ "$TARGET" != api ]; then status_ui; fi ;;
     -h|--help|help|"") show_usage ;;
     *) echo "Unknown command: $COMMAND"; show_usage; exit 1 ;;
 esac

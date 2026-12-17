@@ -1,0 +1,13 @@
+name: mcp_gateway
+
+services:
+  ui:
+    build: ./ui
+    image: mcp-gateway-ui:local
+    network_mode: host
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    volumes:
+      - ../ui:/app
+    environment:
+      UI_PORT: "${UI_PORT:-3011}"
+    command: sh -c 'bin/tailwind -i assets/app.css -o public/build/app.css && (bin/tailwind -i assets/app.css -o public/build/app.css --watch=always &) && exec php -S 127.0.0.1:$${UI_PORT} -t public'
