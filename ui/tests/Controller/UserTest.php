@@ -27,7 +27,7 @@ final class UserTest extends WebTestCase {
 
     private function create(string $username): void {
         $crawler = $this->client->request('GET', '/users');
-        $this->client->submit($crawler->selectButton('Create user')->form(['new_user_email' => $username]));
+        $this->client->submit($crawler->selectButton('Create user')->form(['email' => $username]));
     }
 
     private function action(int $id, string $button): void {
@@ -63,17 +63,27 @@ final class UserTest extends WebTestCase {
 
     public function testUsernamePattern(): void {
         $this->create('not-an-email');
-        self::assertResponseRedirects('/users');
+        self::assertResponseStatusCodeSame(422);
         self::assertSame([], $this->db->user('not-an-email'));
-        $this->client->followRedirect();
-        self::assertSelectorTextContains('body', 'username');
+        self::assertSelectorTextContains('#add-user', 'email address of at most 64 characters');
+        self::assertInputValueSame('email', 'not-an-email');
     }
 
     public function testDuplicateUsernameIsRejected(): void {
         $this->create('boss@example.com');
-        self::assertResponseRedirects('/users');
-        $this->client->followRedirect();
-        self::assertSelectorTextContains('body', 'already exists');
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#add-user', 'already exists');
+    }
+
+    public function testCreateGrantsTheChosenServers(): void {
+        foreach (['b2b', 'ponude'] as $name) {
+            $this->db->connection()->insert('upstreams', ['name' => $name, 'type' => 'mcp', 'url' => 'https://'.$name.'.example.com/mcp', 'auth_type' => 'bearer', 'auth_mode' => 'per_user']);
+        }
+        $crawler = $this->client->request('GET', '/users');
+        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'carol@example.com', 'upstreams[b2b]' => '1']));
+        self::assertSelectorExists('[data-temp-password]');
+        $id = (int) $this->db->user('carol@example.com')['id'];
+        self::assertSame(['b2b'], $this->db->connection()->fetchFirstColumn('SELECT upstream_name FROM user_upstreams WHERE user_id = ?', [$id]));
     }
 
     public function testResetPasswordRevokesAndForcesAChange(): void {

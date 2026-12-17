@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Security\AdminUser;
+use App\Service\AccessService;
 use App\Service\UserService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -13,27 +14,42 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class UserController extends AbstractController {
-    public function __construct(private readonly UserService $users) {
+    public function __construct(
+        private readonly UserService $users,
+        private readonly AccessService $access,
+    ) {
     }
 
     #[Route('/users', name: 'users', methods: ['GET'])]
     public function index(): Response {
-        return $this->render('users/index.html.twig', ['users' => $this->users->list(), 'me' => $this->me()->id]);
+        return $this->renderList('', [], null);
     }
 
-    #[Route('/users', name: 'user_create', methods: ['POST'])]
+    #[Route('/users/new', name: 'user_create', methods: ['POST'])]
     public function create(Request $request): Response {
         if (!$this->validCsrf($request, 'user_create')) {
             return $this->redirect('/users');
         }
-        $result = $this->users->create(trim((string) $request->request->get('new_user_email')));
-        if ($result['error'] !== null) {
-            $this->addFlash('error', $result['error']);
-
-            return $this->redirect('/users');
+        $email = trim((string) $request->request->get('email'));
+        $wanted = array_keys($request->request->all('upstreams'));
+        $result = $this->users->create($email);
+        if ($result['id'] === null || $result['credentials'] === null) {
+            return $this->renderList($email, $wanted, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
+        $this->access->save($result['id'], $wanted);
 
         return $this->render('users/credentials.html.twig', ['credentials' => $result['credentials'], 'created' => true]);
+    }
+
+    /** @param list<int|string> $wanted */
+    private function renderList(string $email, array $wanted, ?string $error, int $status = Response::HTTP_OK): Response {
+        $upstreams = array_map(static fn (array $u): array => ['name' => $u['name'], 'granted' => in_array($u['name'], $wanted, true)], $this->access->overview(0));
+
+        return $this->render('users/index.html.twig', [
+            'users' => $this->users->list(),
+            'me' => $this->me()->id,
+            'form' => ['email' => $email, 'error' => $error, 'upstreams' => $upstreams],
+        ], new Response(status: $status));
     }
 
     #[Route('/users/{id}/reset-password', requirements: ['id' => '\d+'], methods: ['POST'])]

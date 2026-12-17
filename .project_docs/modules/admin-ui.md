@@ -20,7 +20,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 ## Layout
 - `base.html.twig`: dark graphite top bar (MCP servers, Users) with the active section highlighted, the signed in user and Sign out; on narrow screens it folds into a Menu. Content is centred, at most 1600 px wide.
 - Look: muted light theme, no pure white, so long sessions do not glare. Tokens in the `@theme` block of `assets/app.css` (`page` #d9d9de, `surface` #e8e8ed, `stripe`, `head`, `line`, `ink` #1d1d1f, `accent` #0a5fc8). Shared classes are `@utility` rules there: `card`, `btn-primary`, `btn-secondary`, `btn-danger`, `btn-sm`, `input`, `label`, `hint`, `error`, `badge-*`, `data-table`, `code-chip`.
-- Every button darkens with a 15% black overlay on hover and 25% when pressed, and shows a 3 px accent focus ring. `data-table` has a sticky darker header, odd rows in `stripe`, even rows in `surface`, and a blue tinted row hover. Row actions are small buttons, each in its own colour: Edit access teal, Reset password amber, Reset TOTP violet, Unlock and Enable green, Disable red. The dynamic `btn-*` names are listed in `@source inline(...)` so Tailwind builds them. The create user field is named `new_user_email` so browsers do not autofill the saved login into it.
+- Every button darkens with a 15% black overlay on hover and 25% when pressed, and shows a 3 px accent focus ring. `data-table` has a sticky darker header, odd rows in `stripe`, even rows in `surface`, and a blue tinted row hover. Row actions are small buttons, each in its own colour: Edit access teal, Reset password amber, Reset TOTP violet, Unlock and Enable green, Disable red. The dynamic `btn-*` names are listed in `@source inline(...)` so Tailwind builds them. Modals use the native Popover API (`popover`, `popovertarget`) styled by the `modal` utility, with a dimmed `::backdrop`.
 
 ## Routes
 - `GET|POST /login`: username, password and TOTP. Password fields here and on `/password` use `templates/security/_password_input.html.twig`, with an eye button that shows or hides the value (script in `base.html.twig`). Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.
@@ -28,7 +28,8 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `GET|POST /password`: forced password change; `MustChangePasswordSubscriber` redirects every other page to it while `must_change_password` is set.
 - `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.
 - `GET|POST /upstreams/new`, `GET|POST /upstreams/{name}/edit`, `POST /upstreams/{name}/delete`: create, edit, delete an upstream.
-- `GET /users`, `POST /users`: list and create a user (temporary password and TOTP shown once).
+- `GET /users`: list. Add user opens a popover modal on the same page with Email and the MCP servers to grant.
+- `POST /users/new`: creates a plain user and saves the chosen grants, then shows the temporary password and TOTP once. On an error the list is rendered again with status 422 and the modal reopened with the message and the typed email.
 - `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`.
 - `GET|POST /users/{id}/access`: choose the upstreams a user may use.
 

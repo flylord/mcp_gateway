@@ -13,11 +13,7 @@
         <h1 class="text-3xl font-bold tracking-tight">Users</h1>
         <p class="mt-1 text-muted">People who can sign in to the gateway from ChatGPT.</p>
     </div>
-    <form method="post" action="/users" class="flex w-full gap-3 sm:w-auto">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_create') }}">
-        <input name="new_user_email" required type="email" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="new.user@example.com" aria-label="New user email" class="input sm:w-80">
-        <button type="submit" class="btn-primary shrink-0">Create user</button>
-    </form>
+    <button type="button" popovertarget="add-user" class="btn-primary">Add user</button>
 </div>
 <div class="card overflow-x-auto">
     <table class="data-table">
@@ -65,4 +61,47 @@
         </tbody>
     </table>
 </div>
+<div id="add-user" popover class="modal" role="dialog" aria-modal="true" aria-labelledby="add-user-title">
+    <div class="mb-6 flex items-start justify-between gap-4">
+        <h2 id="add-user-title" class="text-2xl font-bold tracking-tight">Add user</h2>
+        <button type="button" popovertarget="add-user" popovertargetaction="hide" aria-label="Close" class="btn-secondary btn-sm">&times;</button>
+    </div>
+    <form method="post" action="/users/new" autocomplete="off" class="space-y-5">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_create') }}">
+    <label class="label">Email
+        <input name="email" type="email" value="{{ form.email }}" required autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="name@company.com" class="input mt-1.5">
+        <span class="hint">The user signs in with this address.</span>
+        {% if form.error %}<span class="error" data-form-error>{{ form.error }}</span>{% endif %}
+    </label>
+    <fieldset class="space-y-2">
+        <legend class="label mb-2">MCP servers this user can use</legend>
+        {% for upstream in form.upstreams %}
+            <label class="flex items-center gap-3 rounded-lg border border-line bg-stripe px-4 py-3 hover:bg-row-hover">
+                <input type="checkbox" class="h-4 w-4 accent-[#0a5fc8]" name="upstreams[{{ upstream.name }}]" value="1" {{ upstream.granted ? 'checked' }}>
+                {{ upstream.name }}
+            </label>
+        {% else %}
+            <p class="hint">No MCP servers yet. Access can be given later with Edit access.</p>
+        {% endfor %}
+    </fieldset>
+    <p class="hint">After saving you get a temporary password and an authenticator QR code to hand over. They are shown once.</p>
+    <div class="flex items-center gap-3 pt-2">
+        <button type="submit" class="btn-primary">Create user</button>
+        <button type="button" popovertarget="add-user" popovertargetaction="hide" class="btn-secondary">Cancel</button>
+    </div>
+</form>
+</div>
+<script>
+(() => {
+    const modal = document.getElementById('add-user');
+    modal.addEventListener('toggle', (event) => {
+        if (event.newState === 'open') {
+            modal.querySelector('input[name=email]').focus();
+        }
+    });
+    if (modal.querySelector('[data-form-error]')) {
+        modal.showPopover();
+    }
+})();
+</script>
 {% endblock %}

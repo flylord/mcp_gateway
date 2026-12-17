@@ -49,7 +49,6 @@
 @utility btn-violet { @apply btn; background-color: #6d28d9; color: #fff; }
 @utility btn-teal { @apply btn; background-color: #0f766e; color: #fff; }
 @utility btn-green { @apply btn; background-color: #15803d; color: #fff; }
-@utility { @apply btn; background-color: #48484a; color: #fff; }
 
 @utility input {
     width: 100%;
@@ -85,3 +84,17 @@
 }
 
 @utility code-chip { border-radius: 0.375rem; background: #f2f2f7; border: 1px solid #c7c7cc; padding: 0.125rem 0.5rem; font-size: 0.875rem; }
+
+@utility modal {
+    margin: auto;
+    width: min(36rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+    border-radius: 1rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    padding: 2rem;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
+    &::backdrop { background: rgb(28 28 30 / 55%); backdrop-filter: blur(2px); }
+}

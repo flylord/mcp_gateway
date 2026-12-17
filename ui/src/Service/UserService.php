@@ -37,20 +37,20 @@ final readonly class UserService {
         return $this->users->find($id);
     }
 
-    /** @return array{error: string|null, credentials: UserCredentials|null} */
+    /** @return array{error: string|null, id: int|null, credentials: UserCredentials|null} */
     public function create(string $email, bool $admin = false): array {
         $username = strtolower(trim($email));
         if (preg_match(self::USERNAME_PATTERN, $username) !== 1 || strlen($username) > self::USERNAME_MAX_LENGTH) {
-            return ['error' => 'The username must be an email address of at most 64 characters.', 'credentials' => null];
+            return ['error' => 'The username must be an email address of at most 64 characters.', 'id' => null, 'credentials' => null];
         }
         if ($this->users->usernameExists($username)) {
-            return ['error' => 'A user with this username already exists.', 'credentials' => null];
+            return ['error' => 'A user with this username already exists.', 'id' => null, 'credentials' => null];
         }
         $password = PasswordHasher::generate();
         $totp = Totp::generateSecret();
-        $this->users->insert($username, PasswordHasher::hash($password), SecretBox::seal($this->key->bytes, $totp), $admin);
+        $id = $this->users->insert($username, PasswordHasher::hash($password), SecretBox::seal($this->key->bytes, $totp), $admin);
 
-        return ['error' => null, 'credentials' => new UserCredentials($username, $password, $this->totpUri($username, $totp), $this->qr($username, $totp))];
+        return ['error' => null, 'id' => $id, 'credentials' => new UserCredentials($username, $password, $this->totpUri($username, $totp), $this->qr($username, $totp))];
     }
 
     /** @param array<string, mixed> $user */
