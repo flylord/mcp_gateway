@@ -18,7 +18,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `ui/config/packages/security.yaml`: `/login` and `/` public, everything else needs `ROLE_ADMIN`.
 
 ## Routes
-- `GET|POST /login`: username, password and TOTP. Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.
+- `GET|POST /login`: username, password and TOTP. Password fields here and on `/password` use `templates/security/_password_input.html.twig`, with an eye button that shows or hides the value (script in `base.html.twig`). Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.
 - `GET /logout`.
 - `GET|POST /password`: forced password change; `MustChangePasswordSubscriber` redirects every other page to it while `must_change_password` is set.
 - `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.

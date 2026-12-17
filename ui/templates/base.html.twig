@@ -32,6 +32,18 @@
         if (button) {
             navigator.clipboard.writeText(button.dataset.copy).then(() => { button.textContent = 'Copied'; });
         }
+        const toggle = event.target.closest('[data-toggle-password]');
+        if (toggle) {
+            event.preventDefault();
+            const input = toggle.parentElement.querySelector('input');
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            toggle.querySelector('[data-eye]').classList.toggle('hidden', show);
+            toggle.querySelector('[data-eye-off]').classList.toggle('hidden', !show);
+            const label = show ? 'Hide password' : 'Show password';
+            toggle.setAttribute('aria-label', label);
+            toggle.title = label;
+        }
     });
     </script>
 </body>

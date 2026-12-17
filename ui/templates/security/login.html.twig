@@ -8,7 +8,7 @@
         <input name="username" autocomplete="username" required autofocus class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
     </label>
     <label class="block text-sm">Password
-        <input name="password" type="password" autocomplete="current-password" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+        {{ include('security/_password_input.html.twig', {name: 'password', autocomplete: 'current-password'}) }}
     </label>
     <label class="block text-sm">Authenticator code
         <input name="totp" inputmode="numeric" autocomplete="one-time-code" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
