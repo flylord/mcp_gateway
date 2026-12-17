@@ -1,2 +1,10 @@
 @import "tailwindcss";
 @source "../templates";
+
+@theme {
+    --color-panel: #ecebe6;
+    --color-gray-50: #e4e3dd;
+    --color-gray-100: #d9d8d1;
+    --color-green-50: #e0e4d6;
+    --color-green-100: #d5dbc9;
+}

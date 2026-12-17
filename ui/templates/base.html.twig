@@ -6,27 +6,48 @@
     <title>{% block title %}MCP Gateway admin{% endblock %}</title>
     <link rel="stylesheet" href="/build/app.css">
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900">
+<body class="min-h-screen bg-gray-100 text-gray-900">
     {% if app.user %}
-    <nav class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3 text-sm">
-            <span class="font-semibold">MCP Gateway</span>
-            <a class="hover:underline" href="/upstreams">MCP servers</a>
-            <a class="hover:underline" href="/users">Users</a>
-            <span class="ml-auto text-slate-500">{{ app.user.userIdentifier }}</span>
-            <a class="hover:underline" href="/logout">Sign out</a>
-        </div>
+    {% set path = app.request.pathInfo %}
+    {% set section = path starts with '/upstreams' ? 'upstreams' : (path starts with '/users' ? 'users' : '') %}
+    <nav class="bg-gray-900 text-white">
+        <details data-nav class="group">
+            <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 md:hidden">
+                <span class="font-semibold">MCP Gateway</span>
+                <span class="text-sm text-gray-300">Menu</span>
+            </summary>
+            <div class="md:flex md:items-center md:justify-between">
+                <div class="flex flex-col md:flex-row md:items-center md:gap-2 md:px-4">
+                    <a href="/upstreams" class="hidden font-semibold md:mr-4 md:block md:py-2">MCP Gateway</a>
+                    {% for key, label in {upstreams: 'MCP servers', users: 'Users'} %}
+                    <a href="/{{ key }}" class="block px-4 py-3 md:rounded md:py-2 {{ section == key ? 'bg-blue-600 font-semibold hover:bg-blue-700' : 'hover:bg-gray-800' }}"{{ section == key ? ' aria-current="page"' }}>{{ label }}</a>
+                    {% endfor %}
+                </div>
+                <div class="flex flex-col md:flex-row md:items-center md:gap-2 md:px-4">
+                    <span class="block px-4 py-3 text-gray-300 md:py-2">{{ app.user.userIdentifier }}</span>
+                    <a href="/logout" class="block px-4 py-3 hover:bg-gray-800 md:rounded md:py-2">Sign out</a>
+                </div>
+            </div>
+        </details>
     </nav>
     {% endif %}
-    <main class="mx-auto max-w-5xl px-4 py-8">
+    <main class="px-4 py-6">
         {% for type, messages in app.flashes %}
             {% for message in messages %}
-                <p class="mb-4 rounded border px-3 py-2 text-sm {{ type == 'error' ? 'border-red-300 bg-red-50 text-red-800' : 'border-green-300 bg-green-50 text-green-800' }}">{{ message }}</p>
+                <div role="{{ type == 'error' ? 'alert' : 'status' }}" class="mb-4 rounded border px-4 py-3 text-sm {{ type == 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-700' }}">{{ message }}</div>
             {% endfor %}
         {% endfor %}
         {% block body %}{% endblock %}
     </main>
     <script>
+    (() => {
+        const nav = document.querySelector('details[data-nav]');
+        if (!nav) return;
+        const wide = window.matchMedia('(min-width: 768px)');
+        const sync = () => { nav.open = wide.matches; };
+        sync();
+        wide.addEventListener('change', sync);
+    })();
     document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-copy]');
         if (button) {
