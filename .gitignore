@@ -13,3 +13,4 @@ scripts/.env
 .logs/
 !.env.example
 hosting/
+__pycache__/
