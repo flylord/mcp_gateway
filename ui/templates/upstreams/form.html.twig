@@ -9,7 +9,7 @@
 <h1 class="mb-6 text-2xl font-semibold">{{ current ? 'Edit ' ~ current.name : 'Add MCP server' }}</h1>
 {% if chatgpt_url %}
 <p class="mb-6 text-sm">ChatGPT connector URL: <code class="rounded bg-white px-1">{{ chatgpt_url }}</code>
-    <button type="button" data-copy="{{ chatgpt_url }}" class="ml-2 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50">Copy</button></p>
+    <button type="button" data-copy="{{ chatgpt_url }}" class="ml-2 rounded bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700">Copy</button></p>
 {% endif %}
 {{ f.error(errors, 'form') }}
 <form method="post" class="max-w-2xl space-y-4 rounded-lg bg-panel p-6 shadow" data-upstream-form>
@@ -80,7 +80,7 @@
 {% if current %}
 <form method="post" action="/upstreams/{{ current.name }}/delete" class="mt-6 max-w-2xl" onsubmit="return confirm('Delete {{ current.name }}? Every user loses access and is signed out.')">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('upstream_delete') }}">
-    <button type="submit" class="rounded border border-red-300 bg-red-50 px-4 py-2 text-red-700 hover:bg-red-100">Delete</button>
+    <button type="submit" class="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700">Delete</button>
 </form>
 {% endif %}
 <script>

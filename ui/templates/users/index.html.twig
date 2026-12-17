@@ -3,7 +3,7 @@
 {% macro action(id, path, label, danger = false, confirm = null) %}
     <form method="post" action="/users/{{ id }}/{{ path }}" class="inline" {% if confirm %}onsubmit="return confirm('{{ confirm|e('js') }}')"{% endif %}>
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_action') }}">
-        <button type="submit" class="rounded border px-3 py-1.5 text-sm {{ danger ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50' }}">{{ label }}</button>
+        <button type="submit" class="rounded px-3 py-1.5 text-sm font-medium text-white {{ danger ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-600 hover:bg-gray-700' }}">{{ label }}</button>
     </form>
 {% endmacro %}
 {% import _self as u %}

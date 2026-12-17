@@ -21,9 +21,9 @@
                 <td class="px-4 py-3">{{ upstream.auth_type }}, {{ upstream.auth_mode == 'shared' ? 'shared' : 'per user' }}</td>
                 <td class="px-4 py-3">
                     <code class="rounded bg-white px-2 py-1 text-sm">{{ upstream.chatgpt_url }}</code>
-                    <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="ml-2 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50">Copy</button>
+                    <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="ml-2 rounded bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700">Copy</button>
                 </td>
-                <td class="px-4 py-3 text-right"><a class="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
+                <td class="px-4 py-3 text-right"><a class="rounded bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
             </tr>
         {% endfor %}
         </tbody>
