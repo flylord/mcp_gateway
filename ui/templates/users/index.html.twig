@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 {% block title %}Users{% endblock %}
-{% macro action(id, path, label, danger = false, confirm = null) %}
+{% macro action(id, path, label, color, confirm = null) %}
     <form method="post" action="/users/{{ id }}/{{ path }}" class="inline" {% if confirm %}onsubmit="return confirm('{{ confirm|e('js') }}')"{% endif %}>
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_action') }}">
-        <button type="submit" class="{{ danger ? 'btn-danger' : 'btn-secondary' }} btn-sm">{{ label }}</button>
+        <button type="submit" class="btn-{{ color }} btn-sm">{{ label }}</button>
     </form>
 {% endmacro %}
 {% import _self as u %}
@@ -15,7 +15,7 @@
     </div>
     <form method="post" action="/users" class="flex w-full gap-3 sm:w-auto">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_create') }}">
-        <input name="username" required type="email" autocomplete="off" placeholder="new.user@example.com" aria-label="New user email" class="input sm:w-80">
+        <input name="new_user_email" required type="email" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="new.user@example.com" aria-label="New user email" class="input sm:w-80">
         <button type="submit" class="btn-primary shrink-0">Create user</button>
     </form>
 </div>
@@ -44,19 +44,19 @@
                 </td>
                 <td class="whitespace-nowrap">
                     <span class="{{ user.upstreams ? '' : 'text-muted' }}">{{ user.upstreams ?: 'None' }}</span>
-                    <a class="btn-secondary btn-sm ml-3" href="/users/{{ user.id }}/access">Edit access</a>
+                    <a class="btn-teal btn-sm ml-3" href="/users/{{ user.id }}/access">Edit access</a>
                 </td>
                 <td>
                     <div class="flex items-center gap-1.5">
-                        {{ u.action(user.id, 'reset-password', 'Reset password', false, 'Reset the password of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
-                        {{ u.action(user.id, 'reset-totp', 'Reset TOTP', false, 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
-                        {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock') }}{% endif %}
+                        {{ u.action(user.id, 'reset-password', 'Reset password', 'amber', 'Reset the password of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                        {{ u.action(user.id, 'reset-totp', 'Reset TOTP', 'violet', 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                        {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock', 'green') }}{% endif %}
                         {% if not self %}
-                            {{ u.action(user.id, 'admin', user.is_admin ? 'Remove admin' : 'Make admin') }}
+                            {{ u.action(user.id, 'admin', user.is_admin ? 'Remove admin' : 'Make admin', 'slate') }}
                             {% if user.disabled %}
-                                {{ u.action(user.id, 'enable', 'Enable') }}
+                                {{ u.action(user.id, 'enable', 'Enable', 'green') }}
                             {% else %}
-                                {{ u.action(user.id, 'disable', 'Disable', true, 'Disable ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                                {{ u.action(user.id, 'disable', 'Disable', 'danger', 'Disable ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
                             {% endif %}
                         {% endif %}
                     </div>

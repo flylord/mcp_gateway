@@ -27,7 +27,7 @@ final class UserTest extends WebTestCase {
 
     private function create(string $username): void {
         $crawler = $this->client->request('GET', '/users');
-        $this->client->submit($crawler->selectButton('Create user')->form(['username' => $username]));
+        $this->client->submit($crawler->selectButton('Create user')->form(['new_user_email' => $username]));
     }
 
     private function action(int $id, string $button): void {

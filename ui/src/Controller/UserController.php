@@ -26,7 +26,7 @@ final class UserController extends AbstractController {
         if (!$this->validCsrf($request, 'user_create')) {
             return $this->redirect('/users');
         }
-        $result = $this->users->create(trim((string) $request->request->get('username')));
+        $result = $this->users->create(trim((string) $request->request->get('new_user_email')));
         if ($result['error'] !== null) {
             $this->addFlash('error', $result['error']);
 
