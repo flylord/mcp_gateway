@@ -96,7 +96,13 @@ def ui_post_deploy_command(ui_path):
     )
 
 
-def rsync_commands(remote, gateway_path, ui_path, go):
+def ui_rsync_command(remote, ui_path, go):
+    dry_run = [] if go else ["--dry-run"]
+    ui_excludes = [arg for name in UI_EXCLUDES for arg in ("--exclude", name)]
+    return ["rsync", "-avz", "--delete"] + ui_excludes + dry_run + [UI_DIR + "/", f"{remote}:{ui_path}/"]
+
+
+def gateway_rsync_commands(remote, gateway_path, go):
     dry_run = [] if go else ["--dry-run"]
     excludes = [arg for name in PROTECTED for arg in ("--exclude", name)]
     commands = []
@@ -106,9 +112,6 @@ def rsync_commands(remote, gateway_path, ui_path, go):
     for local, target in SYNC_FILES:
         commands.append(["rsync", "-avz"] + dry_run
                         + [os.path.join(APP_DIR, local), f"{remote}:{gateway_path}/{target}"])
-    ui_excludes = [arg for name in UI_EXCLUDES for arg in ("--exclude", name)]
-    commands.append(["rsync", "-avz", "--delete"] + ui_excludes + dry_run
-                    + [UI_DIR + "/", f"{remote}:{ui_path}/"])
     return commands
 
 
@@ -144,23 +147,24 @@ def deploy(env, go):
     print(f"  ui:      {ui_path}")
     print(f"{'=' * 50}\n")
 
-    print("[BUILD]")
-    run(["pnpm", "build"], cwd=APP_DIR)
+    print("[UI: BUILD]")
     run(["bin/tailwind", "-i", "assets/app.css", "-o", "public/build/app.css", "--minify"], cwd=UI_DIR)
-    print("")
-
-    print("[SYNC]")
-    mkdir = (f"mkdir -p {shlex.quote(gateway_path + '/api/dist')} "
-             f"{shlex.quote(gateway_path + '/packages/shared/src')} {shlex.quote(ui_path)}")
-    remote_step(remote, mkdir, go, password)
-    for cmd in rsync_commands(remote, gateway_path, ui_path, go):
-        run(cmd, password=password)
-    print("")
-
-    print("[POST DEPLOY: GATEWAY]")
-    remote_step(remote, gateway_post_deploy_command(gateway_path), go, password)
-    print("[POST DEPLOY: UI]")
+    print("[UI: SYNC]")
+    remote_step(remote, f"mkdir -p {shlex.quote(ui_path)}", go, password)
+    run(ui_rsync_command(remote, ui_path, go), password=password)
+    print("[UI: POST DEPLOY]")
     remote_step(remote, ui_post_deploy_command(ui_path), go, password)
+    print("")
+
+    print("[GATEWAY: BUILD]")
+    run(["pnpm", "build"], cwd=APP_DIR)
+    print("[GATEWAY: SYNC]")
+    mkdir = f"mkdir -p {shlex.quote(gateway_path + '/api/dist')} {shlex.quote(gateway_path + '/packages/shared/src')}"
+    remote_step(remote, mkdir, go, password)
+    for cmd in gateway_rsync_commands(remote, gateway_path, go):
+        run(cmd, password=password)
+    print("[GATEWAY: POST DEPLOY]")
+    remote_step(remote, gateway_post_deploy_command(gateway_path), go, password)
     if go:
         print("[OK] Deploy complete")
     else:

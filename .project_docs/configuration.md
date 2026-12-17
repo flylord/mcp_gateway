@@ -48,5 +48,5 @@ The loaded `GatewayConfig` is injected into Nest through the `GATEWAY_CONFIG` pr
 
 ## Production layout
 
-- `scripts/deploy.py` deploys the gateway (`app/gateway/`) to `REMOTE_GATEWAY_PATH` (mcp-gateway.mybench.net) and the admin (`app/ui/`) to `REMOTE_UI_PATH` (mcp-admin.mybench.net). The admin domain's document root is `public_html/public`.
+- `scripts/deploy.py` deploys the gateway (`app/gateway/`) to `REMOTE_GATEWAY_PATH` (mcp-gateway.mybench.net) and the admin (`app/ui/`) to `REMOTE_UI_PATH` (mcp-admin.mybench.net). The admin domain's document root is `public_html/public`. Order: the admin first (Tailwind build, sync, `composer install`, `cache:clear`), then the gateway (`pnpm build`, sync, migrations, pm2 reload).
 - Both apps read a `.env.prod` in their own folder, placed on the server by hand. Deploy never uploads, copies or links any `.env*` file. pm2 loads the gateway's via `node_args` in `app/gateway/ecosystem.config.cjs`. The admin's `public/index.php` and `bin/console` set the Symfony Runtime `dotenv_path` to `.env.prod` when that file exists, so the admin needs no `.env` on the server. The file must set `APP_ENV=prod`, `APP_SECRET`, `DATABASE_URL` (read by both apps), plus the `GATEWAY_*` keys and `LOGIN_LOCK_MINUTES`.
