@@ -3,11 +3,7 @@ import { loadGatewayEnv } from './gateway-env.js';
 const key = (bytes: number) => Buffer.alloc(bytes, 7).toString('base64');
 
 const valid = {
-  DATABASE_HOST: '127.0.0.1',
-  DATABASE_PORT: '3306',
-  DATABASE_NAME: 'mcp_gateway',
-  DATABASE_USER: 'mcp_gateway',
-  DATABASE_PASSWORD: 'secret',
+  DATABASE_URL: 'mysql://mcp_gateway:secret@127.0.0.1:3306/mcp_gateway',
   GATEWAY_ISSUER: 'https://mcp.example.com',
   GATEWAY_ENCRYPTION_KEY: key(32),
   GATEWAY_JWT_SIGNING_KEY: key(32),

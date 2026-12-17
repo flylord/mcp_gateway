@@ -1,27 +1,33 @@
 import { loadDatabaseEnv } from './database-env.js';
 
-const valid = {
-  DATABASE_HOST: '127.0.0.1',
-  DATABASE_PORT: '3306',
-  DATABASE_NAME: 'mcp_gateway',
-  DATABASE_USER: 'mcp_gateway',
-  DATABASE_PASSWORD: 'secret',
-};
+const valid = { DATABASE_URL: 'mysql://mcp_gateway:secret@127.0.0.1:3306/mcp_gateway' };
 
 describe('loadDatabaseEnv', () => {
-  it('parses a complete configuration', () => {
+  it('parses a DSN', () => {
     expect(loadDatabaseEnv(valid)).toEqual({ host: '127.0.0.1', port: 3306, database: 'mcp_gateway', username: 'mcp_gateway', password: 'secret' });
   });
 
-  it('names every missing variable', () => {
-    expect(() => loadDatabaseEnv({ DATABASE_HOST: 'x' })).toThrow('Missing environment variables: DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD');
+  it('decodes an encoded password and defaults the port', () => {
+    expect(loadDatabaseEnv({ DATABASE_URL: 'mysql://u:p%40ss%3Aw@db/n' })).toMatchObject({ host: 'db', port: 3306, password: 'p@ss:w' });
   });
 
-  it('rejects an invalid port', () => {
-    expect(() => loadDatabaseEnv({ ...valid, DATABASE_PORT: '70000' })).toThrow('Invalid DATABASE_PORT');
+  it('names a missing variable', () => {
+    expect(() => loadDatabaseEnv({})).toThrow('Missing environment variables: DATABASE_URL');
   });
 
-  it('uses the override database name when given', () => {
-    expect(loadDatabaseEnv(valid, 'mcp_gateway_test').database).toBe('mcp_gateway_test');
+  it('rejects a DSN that is not a URL', () => {
+    expect(() => loadDatabaseEnv({ DATABASE_URL: 'nope' })).toThrow('Invalid DATABASE_URL');
+  });
+
+  it('rejects another scheme', () => {
+    expect(() => loadDatabaseEnv({ DATABASE_URL: 'postgres://u:p@h/n' })).toThrow('scheme must be mysql or mariadb');
+  });
+
+  it('rejects a DSN without database name', () => {
+    expect(() => loadDatabaseEnv({ DATABASE_URL: 'mysql://u:p@h:3306/' })).toThrow('Invalid DATABASE_URL');
+  });
+
+  it('reads another variable when given', () => {
+    expect(loadDatabaseEnv({ DATABASE_TEST_URL: 'mysql://u:p@h/mcp_gateway_test' }, 'DATABASE_TEST_URL').database).toBe('mcp_gateway_test');
   });
 });

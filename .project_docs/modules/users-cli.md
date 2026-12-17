@@ -29,4 +29,4 @@ TOTP secrets are stored encrypted in `users.totp_secret`. Secrets and passwords 
 
 ## Tests
 - `app/gateway/api/src/auth/password.spec.ts`, `src/auth/totp.spec.ts` (RFC 6238 vectors), `src/crypto/secret-box.spec.ts`, `src/cli/commands.spec.ts` (fake admin).
-- `app/gateway/api/test/user-admin.e2e-spec.ts`: `UserAdmin` against MariaDB, runs only with `DATABASE_TEST_NAME`.
+- `app/gateway/api/test/user-admin.e2e-spec.ts`: `UserAdmin` against MariaDB, runs only with `DATABASE_TEST_URL`.

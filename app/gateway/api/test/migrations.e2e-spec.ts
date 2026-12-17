@@ -2,13 +2,13 @@ import { loadDatabaseEnv } from '../src/database/database-env.js';
 import { createDataSource } from '../src/database/data-source.js';
 import { revertAllMigrations, runMigrations } from '../src/database/migrations-runner.js';
 
-const testDatabase = process.env.DATABASE_TEST_NAME;
+const testDatabase = process.env.DATABASE_TEST_URL;
 const describeDb = testDatabase ? describe : describe.skip;
 
 const TABLES = ['audit_log', 'auth_codes', 'refresh_tokens', 'upstreams', 'user_credentials', 'user_upstreams', 'users'];
 
 describeDb('migrations on MariaDB', () => {
-  const env = testDatabase ? loadDatabaseEnv(process.env, testDatabase) : undefined;
+  const env = testDatabase ? loadDatabaseEnv(process.env, 'DATABASE_TEST_URL') : undefined;
 
   async function tableNames(): Promise<string[]> {
     const dataSource = createDataSource(env!);

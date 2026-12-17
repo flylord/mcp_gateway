@@ -18,8 +18,10 @@ env_value() {
 }
 
 API_PORT="$(env_value PORT 3010)"
-DB_HOST="$(env_value DATABASE_HOST 127.0.0.1)"
-DB_PORT="$(env_value DATABASE_PORT 3306)"
+DB_URL="$(env_value DATABASE_URL mysql://127.0.0.1:3306/)"
+DB_HOST="$(echo "$DB_URL" | sed -E 's#^[a-z]+://([^@/]*@)?([^:/]+).*#\2#')"
+DB_PORT="$(echo "$DB_URL" | sed -nE 's#^[a-z]+://([^@/]*@)?[^:/]+:([0-9]+).*#\2#p')"
+DB_PORT="${DB_PORT:-3306}"
 UI_PORT="$(grep -E "^WEB_PORT=" "$PROJECT_ROOT/Dockers/.env" 2>/dev/null | cut -d= -f2)"
 UI_PORT="${UI_PORT:-11520}"
 

@@ -7,8 +7,8 @@ Environment validated at startup by `loadConfig()` in `app/gateway/api/src/confi
 `app/gateway/api/.env` is gitignored, template in `app/gateway/api/.env.example`. Loaded by `start:dev` and `migration:run` via `node --env-file-if-exists=.env`, and by Jest via `app/gateway/api/test/setup/load-env.ts`. Parsed by `loadGatewayEnv()` in `app/gateway/api/src/config/gateway-env.ts`.
 
 - `PORT`: HTTP port, default 3010, integer 1 to 65535.
-- `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`: required, via `loadDatabaseEnv()`.
-- `DATABASE_TEST_NAME`: optional; when set, `test/migrations.e2e-spec.ts` runs against that database.
+- `DATABASE_URL`: required, a Symfony style DSN `mysql://user:password@host:port/database` (scheme `mysql` or `mariadb`, port defaults to 3306, special characters in the password URL encoded), via `loadDatabaseEnv()`.
+- `DATABASE_TEST_URL`: optional DSN of the test database; when set, the database e2e specs run against it.
 - `GATEWAY_ISSUER`: required public origin. Must be https without path, query or fragment; http is accepted only for `localhost`, `127.0.0.1`, `[::1]`. Stored as the URL origin.
 - `GATEWAY_ENCRYPTION_KEY`: required, base64 of exactly 32 bytes (seals shared upstream secrets, per user credentials and TOTP secrets; the admin app needs the same value).
 - `GATEWAY_JWT_SIGNING_KEY`: required, base64 of at least 32 bytes.
@@ -49,4 +49,4 @@ The loaded `GatewayConfig` is injected into Nest through the `GATEWAY_CONFIG` pr
 ## Production layout
 
 - `scripts/deploy.py` deploys the gateway (`app/gateway/`) to `REMOTE_GATEWAY_PATH` (mcp-gateway.mybench.net) and the admin (`app/ui/`) to `REMOTE_UI_PATH` (mcp-admin.mybench.net). The admin domain's document root is `public_html/public`.
-- Both apps read a `.env.prod` in their own folder, placed on the server by hand. Deploy never uploads, copies or links any `.env*` file. pm2 loads the gateway's via `node_args` in `app/gateway/ecosystem.config.cjs`. The admin's `public/index.php` and `bin/console` set the Symfony Runtime `dotenv_path` to `.env.prod` when that file exists, so the admin needs no `.env` on the server. The file must set `APP_ENV=prod`, `APP_SECRET`, `DATABASE_URL` and the `DATABASE_*` keys for the API, plus the `GATEWAY_*` keys and `LOGIN_LOCK_MINUTES`.
+- Both apps read a `.env.prod` in their own folder, placed on the server by hand. Deploy never uploads, copies or links any `.env*` file. pm2 loads the gateway's via `node_args` in `app/gateway/ecosystem.config.cjs`. The admin's `public/index.php` and `bin/console` set the Symfony Runtime `dotenv_path` to `.env.prod` when that file exists, so the admin needs no `.env` on the server. The file must set `APP_ENV=prod`, `APP_SECRET`, `DATABASE_URL` (read by both apps), plus the `GATEWAY_*` keys and `LOGIN_LOCK_MINUTES`.

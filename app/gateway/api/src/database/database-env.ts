@@ -6,22 +6,28 @@ export interface DatabaseEnv {
   password: string;
 }
 
-const REQUIRED = ['DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_PASSWORD'] as const;
-
-export function loadDatabaseEnv(source: Record<string, string | undefined> = process.env, databaseOverride?: string): DatabaseEnv {
-  const missing = REQUIRED.filter((key) => !source[key]?.trim());
-  if (missing.length > 0) {
-    throw new Error(`Missing environment variables: ${missing.join(', ')}`);
+export function loadDatabaseEnv(source: Record<string, string | undefined> = process.env, key = 'DATABASE_URL'): DatabaseEnv {
+  const dsn = source[key]?.trim();
+  if (!dsn) {
+    throw new Error(`Missing environment variables: ${key}`);
   }
-  const port = Number(source.DATABASE_PORT);
+  let url: URL;
+  try {
+    url = new URL(dsn);
+  } catch {
+    throw new Error(`Invalid ${key}: not a URL`);
+  }
+  if (url.protocol !== 'mysql:' && url.protocol !== 'mariadb:') {
+    throw new Error(`Invalid ${key}: scheme must be mysql or mariadb`);
+  }
+  const port = url.port === '' ? 3306 : Number(url.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`Invalid DATABASE_PORT: "${source.DATABASE_PORT}"`);
+    throw new Error(`Invalid ${key}: bad port`);
   }
-  return {
-    host: source.DATABASE_HOST!.trim(),
-    port,
-    database: databaseOverride ?? source.DATABASE_NAME!.trim(),
-    username: source.DATABASE_USER!.trim(),
-    password: source.DATABASE_PASSWORD!,
-  };
+  const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  const username = decodeURIComponent(url.username);
+  if (!url.hostname || !database || database.includes('/') || !username) {
+    throw new Error(`Invalid ${key}: expected mysql://user:password@host:port/database`);
+  }
+  return { host: url.hostname, port, database, username, password: decodeURIComponent(url.password) };
 }

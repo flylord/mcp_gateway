@@ -6,7 +6,7 @@ import { createDataSource } from '../../src/database/data-source.js';
 import { loadDatabaseEnv } from '../../src/database/database-env.js';
 import { runMigrations } from '../../src/database/migrations-runner.js';
 
-export const testDatabase = process.env.DATABASE_TEST_NAME;
+export const testDatabase = process.env.DATABASE_TEST_URL;
 export const describeDb = testDatabase ? describe : describe.skip;
 
 export interface UpstreamSeed {
@@ -22,7 +22,7 @@ export interface UpstreamSeed {
 
 /** Gateway config on the test database, with migrations applied and the upstreams table replaced by the given seeds. */
 export async function testConfig(issuer: string, upstreams: (string | UpstreamSeed)[] = [], urls: Record<string, string> = {}): Promise<GatewayConfig> {
-  const database = loadDatabaseEnv(process.env, testDatabase);
+  const database = loadDatabaseEnv(process.env, 'DATABASE_TEST_URL');
   await runMigrations(database);
   const encryptionKey = randomBytes(32);
   const db = createDataSource(database);
