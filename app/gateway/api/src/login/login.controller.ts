@@ -6,7 +6,7 @@ import type { GatewayConfig } from '../config/load-config.js';
 import { AuthorizationService } from '../oauth/authorize.js';
 import { PendingAuthorizationNotFound } from '../oauth/pending-authorizations.js';
 import { CSRF_COOKIE, LoginCsrf, readCookie } from './csrf.js';
-import { loginForm, messagePage, passwordChangeForm } from './login-page.js';
+import { loginForm, messagePage, PASSWORD_TOGGLE_SCRIPT_SRC, passwordChangeForm } from './login-page.js';
 import { PasswordChangeTickets } from './password-change-tickets.js';
 import { sessionCookie, WebSessions } from '../tokens/web-sessions.js';
 
@@ -124,7 +124,7 @@ export class LoginController {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src ${PASSWORD_TOGGLE_SCRIPT_SRC}; frame-ancestors 'none'; base-uri 'none'`);
   }
 
   private send(res: Response, status: number, html: string): void {

@@ -5,7 +5,7 @@ Server rendered sign in for a pending `/authorize` request: username, password, 
 
 ## Key files
 - `app/gateway/api/src/login/login.controller.ts`: `GET /login`, `POST /login`, `POST /login/password`
-- `app/gateway/api/src/login/login-page.ts`: HTML templates, `escapeHtml()`
+- `app/gateway/api/src/login/login-page.ts`: HTML templates, `escapeHtml()`, `passwordInput()` (password field with an eye button that shows or hides the value; every password field on `/login` and `/login/password` uses it)
 - `app/gateway/api/src/login/csrf.ts`: `LoginCsrf`, `readCookie()`, cookie `gw_login`
 - `app/gateway/api/src/login/password-change-tickets.ts`: in memory tickets, 5 minute TTL
 - `app/gateway/api/src/login/login.provider.ts`: Nest providers
@@ -24,7 +24,7 @@ Server rendered sign in for a pending `/authorize` request: username, password, 
 - Success resets `failed_logins` and `locked_until`. `user:unlock` clears the lock early.
 
 ## Headers
-All responses: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'`. No `form-action`, because the POST answer redirects to the client origin.
+All responses: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-...'; frame-ancestors 'none'; base-uri 'none'`, where the hash is `PASSWORD_TOGGLE_SCRIPT_SRC` from `login-page.ts`, the only script allowed. No `form-action`, because the POST answer redirects to the client origin.
 
 ## Known limits
 - No TOTP replay protection: a code stays valid for its window and can be reused within it.

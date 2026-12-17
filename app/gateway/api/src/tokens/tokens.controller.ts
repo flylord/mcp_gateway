@@ -5,7 +5,7 @@ import type { GatewayConfig } from '../config/load-config.js';
 import type { Upstream } from '../config/upstreams.js';
 import { UpstreamStore } from '../config/upstream-store.js';
 import { LoginCsrf, readCookie } from '../login/csrf.js';
-import { messagePage } from '../login/login-page.js';
+import { messagePage, PASSWORD_TOGGLE_SCRIPT_SRC } from '../login/login-page.js';
 import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from '../mcp/upstream-authorization.js';
 import { tokensPage, type TokenRow } from './tokens-page.js';
 import { checkUpstream } from './upstream-check.js';
@@ -145,7 +145,7 @@ export class TokensController {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src ${PASSWORD_TOGGLE_SCRIPT_SRC}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`);
   }
 
   private send(res: Response, status: number, html: string): void {
