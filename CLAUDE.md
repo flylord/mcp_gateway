@@ -12,7 +12,25 @@ Skeleton in progress. Commands:
 
 ## Project management
 
-Tasks and research notes live in project 39 on the project manager: https://pm.mybench.net/#/projects/39 (reachable through the `project-manager` MCP server).
+- Tasks and research notes live in project 39 on the project manager: https://pm.mybench.net/#/projects/39 (reachable through the `project-manager` MCP server).
+- Project knowledge for the PM assistant is uploaded there with `upsert_project_document`, following `get_project_docs_guide`.
+
+## Task workflow
+
+Applies to every new feature and every larger bug fix:
+
+1. Claude proposes the plan; Human approves it.
+2. After approval, Claude creates a task in the PM project and assigns it to the user who owns the `project-manager` MCP connection.
+3. When work starts, Claude moves the task to In Progress.
+4. When work is finished and verified, Claude moves the task to In Review.
+5. Claude uploads the updated project knowledge to PM.
+6. Claude commits.
+
+**Git**: Claude MUST commit after every finished task, on the current branch, once the task's verification run passes. One commit per task. Claude never pushes unless Human explicitly says so.
+
+**Docs are always part of the task**: every task that changes code updates `.project_docs/` and the PM project knowledge in the same task, before the commit. Claude never reports a task as done with either one left for later. Not being able to read a PM document is no reason to skip it: Claude rewrites the whole document from the real code and uploads it.
+
+**PM knowledge**: after every change, Claude checks whether it alters a screen, flow, entity, integration or configuration described in the PM project knowledge. If it does, the task is not finished until the matching PM documents are rewritten from the real code and uploaded with `upsert_project_document`, following `get_project_docs_guide`. A new screen or flow gets a new document and a line in `overview.md`. Claude says which PM documents changed.
 
 ## Purpose
 
