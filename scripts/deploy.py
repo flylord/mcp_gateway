@@ -33,7 +33,8 @@ SYNC_FILES = [
 ]
 PROTECTED = [".env"]
 SHARED_ENV = ".env.prod"
-UI_EXCLUDES = [".env*", "var/", "vendor/",
+DEFAULT_REMOTE_PHP = "/usr/bin/php8.4"
+UI_EXCLUDES = [".env*", "var/", "vendor/", "/composer.phar",
                "tests/", ".phpunit.cache/", ".deptrac.cache", "bin/tailwind", "bin/interop-fixture.php"]
 REQUIRED_KEYS = ["REMOTE_USER", "REMOTE_HOST", "REMOTE_GATEWAY_PATH", "REMOTE_UI_PATH"]
 
@@ -86,13 +87,15 @@ def gateway_post_deploy_command(gateway_path):
     )
 
 
-def ui_post_deploy_command(ui_path):
+def ui_post_deploy_command(ui_path, php):
     ui = shlex.quote(ui_path)
+    php = shlex.quote(php)
     return (
         "set -e; "
         f"cd {ui} && "
-        "APP_ENV=prod composer install --no-dev --optimize-autoloader --no-interaction && "
-        "APP_ENV=prod php bin/console cache:clear"
+        f"if [ ! -f composer.phar ]; then curl -sS https://getcomposer.org/installer | {php}; fi && "
+        f"APP_ENV=prod {php} composer.phar install --no-dev --optimize-autoloader --no-interaction && "
+        f"APP_ENV=prod {php} bin/console cache:clear"
     )
 
 
@@ -153,7 +156,7 @@ def deploy(env, go):
     remote_step(remote, f"mkdir -p {shlex.quote(ui_path)}", go, password)
     run(ui_rsync_command(remote, ui_path, go), password=password)
     print("[UI: POST DEPLOY]")
-    remote_step(remote, ui_post_deploy_command(ui_path), go, password)
+    remote_step(remote, ui_post_deploy_command(ui_path, env.get("REMOTE_PHP") or DEFAULT_REMOTE_PHP), go, password)
     print("")
 
     print("[GATEWAY: BUILD]")
