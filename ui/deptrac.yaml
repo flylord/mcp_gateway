@@ -1,0 +1,29 @@
+deptrac:
+  paths:
+    - ./src
+  layers:
+    - name: Controller
+      collectors: [{ type: classLike, value: ^App\\Controller\\.* }]
+    - name: Service
+      collectors: [{ type: classLike, value: ^App\\Service\\.* }]
+    - name: Repository
+      collectors: [{ type: classLike, value: ^App\\Repository\\.* }]
+    - name: Security
+      collectors: [{ type: classLike, value: ^App\\Security\\.* }]
+    - name: Upstream
+      collectors: [{ type: classLike, value: ^App\\Upstream\\.* }]
+    - name: Crypto
+      collectors: [{ type: classLike, value: ^App\\Crypto\\.* }]
+    - name: Infrastructure
+      collectors: [{ type: classLike, value: ^App\\Infrastructure\\.* }]
+    - name: Dbal
+      collectors: [{ type: classLike, value: ^Doctrine\\DBAL\\.* }]
+  ruleset:
+    Controller: [Service, Security]
+    Service: [Repository, Security, Upstream, Crypto, Infrastructure]
+    Security: [Repository, Crypto, Infrastructure]
+    Repository: [Dbal]
+    Infrastructure: [Dbal]
+    Upstream: ~
+    Crypto: ~
+    Dbal: ~
