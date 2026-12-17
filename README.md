@@ -35,7 +35,7 @@ U admin aplikaciji na `/users`: kreiranje, reset lozinke i TOTP, otključavanje,
 
 Isto preko CLI u `app/api`:
 
-- `pnpm user:create <email>`: običan korisnik, bez admin prava. Dva puta traži lozinku (bar 12 znakova, ne prikazuje se dok kucaš); lozinka je trajna. Ispisuje TOTP URI i QR kod za aplikaciju za autentifikaciju.
+- `pnpm user:create <email>`: običan korisnik, bez admin prava. Dva puta traži lozinku (bar 8 znakova, ne prikazuje se dok kucaš); lozinka je trajna. Ispisuje TOTP URI i QR kod za aplikaciju za autentifikaciju.
 - `pnpm user:grant <korisnik> <upstream>`: bez ovoga korisnik ne vidi nijedan upstream.
 - Admin prava se daju i oduzimaju na strani Users u admin UI-ju.
 - Ostalo: `user:list`, `user:reset-password`, `user:reset-totp`, `user:disable`, `user:enable`, `user:unlock`, `user:revoke`, `tokens:revoke-all [korisnik]`.

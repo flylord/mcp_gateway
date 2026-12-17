@@ -63,7 +63,7 @@ describeDb('UserAdmin on MariaDB', () => {
     const row = await user('alice@example.com');
     expect(await verifyPassword(row.password_hash, 'a long secret pass')).toBe(true);
     expect(Number(row.must_change_password)).toBe(0);
-    await expect(admin.createUser('bob@example.com', 'admin123')).rejects.toThrow('at least 12 characters');
+    await expect(admin.createUser('bob@example.com', 'short12')).rejects.toThrow('at least 8 characters');
   });
 
   it('marks a generated password as temporary', async () => {

@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from './password.js';
 import { verifyTotp } from './totp.js';
 
 export const MAX_FAILED_LOGINS = 5;
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export type LoginResult = { ok: true; user: { id: number; username: string }; mustChangePassword: boolean } | { ok: false };
 

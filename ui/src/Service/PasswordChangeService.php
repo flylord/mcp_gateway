@@ -8,7 +8,7 @@ use App\Repository\UserRepository;
 use App\Security\PasswordHasher;
 
 final readonly class PasswordChangeService {
-    public const int MIN_LENGTH = 12;
+    public const int MIN_LENGTH = 8;
 
     public function __construct(private UserRepository $users) {
     }
