@@ -1,6 +1,6 @@
 # Tech stack
 
-Taken from `app/package.json`, `app/api/package.json` and `app/.nvmrc`.
+Taken from `app/gateway/package.json`, `app/gateway/api/package.json` and `app/gateway/.nvmrc`.
 
 - Node 26.13.1, pnpm 12.18.0 workspace
 - TypeScript 7.0.2, ESM (`"type": "module"`), `module: NodeNext`
@@ -10,5 +10,5 @@ Taken from `app/package.json`, `app/api/package.json` and `app/.nvmrc`.
 - `@modelcontextprotocol/sdk` 1.32.2 for the MCP server of rest upstreams
 - `yaml` 2.9.1 for YAML OpenAPI specs
 - Jest 30.5.2 with `@swc/jest`, supertest for HTTP tests
-- Admin app `ui/` (from `ui/composer.json`): PHP 8.4 or newer, Symfony 8.2 (framework, Twig), Doctrine DBAL 4.6, Tailwind CSS standalone binary; dev: PHPUnit 13.5, PHPStan 2.4 with `phpstan-symfony`, Rector 2.9, Deptrac 4.7
+- Admin app `app/ui/` (from `app/ui/composer.json`): PHP 8.4 or newer, Symfony 8.2 (framework, Twig), Doctrine DBAL 4.6, Tailwind CSS standalone binary; dev: PHPUnit 13.5, PHPStan 2.4 with `phpstan-symfony`, Rector 2.9, Deptrac 4.7
 - No ESLint: typescript-eslint does not support TypeScript 7, so lint is a strict `tsc` pass

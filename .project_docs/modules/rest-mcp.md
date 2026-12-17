@@ -6,13 +6,13 @@ For an upstream with `type: rest` the gateway is the MCP server itself on `/mcp/
 
 ## Key files
 
-- `app/api/src/rest/rest-tools.ts`: `RestTool` (MCP `definition` plus `call(args, context)`), `RestToolContext` (`upstream`, `credential` header, `signal`), `RestToolSource` (`tools(upstream)` returns tools or `undefined` when the upstream is not its kind), `REST_TOOL_SOURCES` injection token, `RestToolRegistry` (builds the tools of an upstream on first use and caches them per upstream name and `updated_at`, so an edited row is rebuilt; a failed build is not cached; rejects duplicate tool names per upstream).
-- `app/api/src/rest/openapi-tools.ts`: `loadOpenApiSpec()` (fetches an http(s) URL, JSON or YAML), `checkOpenApiDocument()` (OpenAPI 3.0 and 3.1 only, also for an inline spec), `buildOpenApiTools()`, `OpenApiToolSource` (fetches a spec URL when the registry builds the upstream).
-- `app/api/src/rest/yaml-tools.ts`: `parseYamlTools()` (called from `parseRestConfig()` in `app/api/src/config/upstreams.ts`), `buildYamlTool()`, `YamlToolSource`.
-- `app/api/src/rest/rest-call.ts`: shared executor `executeRestCall(request, context, options)` and `buildUrl()`; `DEFAULT_MAX_RESPONSE_BYTES` is 100000.
-- `app/api/src/rest/rest-mcp-server.ts`: `RestMcpServer.handle()` creates one `@modelcontextprotocol/sdk` `Server` and a stateless `StreamableHTTPServerTransport` (`enableJsonResponse`) per request.
-- `app/api/src/mcp/mcp.provider.ts`: `REST_TOOL_SOURCES` is an async factory returning `[OpenApiToolSource, YamlToolSource]` (timeout `UPSTREAM_TIMEOUT_MS`); registry and server providers.
-- `app/api/src/mcp/mcp.controller.ts`: branches to `RestMcpServer` after the rate limit and credential steps.
+- `app/gateway/api/src/rest/rest-tools.ts`: `RestTool` (MCP `definition` plus `call(args, context)`), `RestToolContext` (`upstream`, `credential` header, `signal`), `RestToolSource` (`tools(upstream)` returns tools or `undefined` when the upstream is not its kind), `REST_TOOL_SOURCES` injection token, `RestToolRegistry` (builds the tools of an upstream on first use and caches them per upstream name and `updated_at`, so an edited row is rebuilt; a failed build is not cached; rejects duplicate tool names per upstream).
+- `app/gateway/api/src/rest/openapi-tools.ts`: `loadOpenApiSpec()` (fetches an http(s) URL, JSON or YAML), `checkOpenApiDocument()` (OpenAPI 3.0 and 3.1 only, also for an inline spec), `buildOpenApiTools()`, `OpenApiToolSource` (fetches a spec URL when the registry builds the upstream).
+- `app/gateway/api/src/rest/yaml-tools.ts`: `parseYamlTools()` (called from `parseRestConfig()` in `app/gateway/api/src/config/upstreams.ts`), `buildYamlTool()`, `YamlToolSource`.
+- `app/gateway/api/src/rest/rest-call.ts`: shared executor `executeRestCall(request, context, options)` and `buildUrl()`; `DEFAULT_MAX_RESPONSE_BYTES` is 100000.
+- `app/gateway/api/src/rest/rest-mcp-server.ts`: `RestMcpServer.handle()` creates one `@modelcontextprotocol/sdk` `Server` and a stateless `StreamableHTTPServerTransport` (`enableJsonResponse`) per request.
+- `app/gateway/api/src/mcp/mcp.provider.ts`: `REST_TOOL_SOURCES` is an async factory returning `[OpenApiToolSource, YamlToolSource]` (timeout `UPSTREAM_TIMEOUT_MS`); registry and server providers.
+- `app/gateway/api/src/mcp/mcp.controller.ts`: branches to `RestMcpServer` after the rate limit and credential steps.
 
 ## Behavior
 
@@ -45,7 +45,7 @@ For an upstream with `type: rest` the gateway is the MCP server itself on `/mcp/
 
 ## Tests
 
-- `app/api/src/rest/rest-tools.spec.ts`
-- `app/api/src/rest/rest-call.spec.ts`, `app/api/src/rest/openapi-tools.spec.ts`: local `node:http` fake REST server; fixture spec `app/api/test/fixtures/openapi-pets.yaml`.
-- `app/api/test/mcp-rest.e2e-spec.ts`: stub tool source through `overrideProvider(REST_TOOL_SOURCES)`.
-- `app/api/src/rest/yaml-tools.spec.ts`; `app/api/test/mcp-rest-yaml.e2e-spec.ts`: real YAML source, per user `api_key`, local fake REST server.
+- `app/gateway/api/src/rest/rest-tools.spec.ts`
+- `app/gateway/api/src/rest/rest-call.spec.ts`, `app/gateway/api/src/rest/openapi-tools.spec.ts`: local `node:http` fake REST server; fixture spec `app/gateway/api/test/fixtures/openapi-pets.yaml`.
+- `app/gateway/api/test/mcp-rest.e2e-spec.ts`: stub tool source through `overrideProvider(REST_TOOL_SOURCES)`.
+- `app/gateway/api/src/rest/yaml-tools.spec.ts`; `app/gateway/api/test/mcp-rest-yaml.e2e-spec.ts`: real YAML source, per user `api_key`, local fake REST server.

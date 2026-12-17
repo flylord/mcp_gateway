@@ -15,10 +15,10 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-APP_DIR = os.path.join(PROJECT_ROOT, "app")
-UI_DIR = os.path.join(PROJECT_ROOT, "ui")
+APP_DIR = os.path.join(PROJECT_ROOT, "app", "gateway")
+UI_DIR = os.path.join(PROJECT_ROOT, "app", "ui")
 
-# (local path relative to app/, remote path relative to REMOTE_GATEWAY_PATH)
+# (local path relative to app/gateway/, remote path relative to REMOTE_GATEWAY_PATH)
 SYNC_DIRS = [
     ("api/dist/", "api/dist/"),
     ("packages/shared/src/", "packages/shared/src/"),

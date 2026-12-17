@@ -4,10 +4,10 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_ROOT="$PROJECT_ROOT/app"
+APP_ROOT="$PROJECT_ROOT/app/gateway"
 API_DIR="$APP_ROOT/api"
 API_ENV="$API_DIR/.env"
-UI_DIR="$PROJECT_ROOT/ui"
+UI_DIR="$PROJECT_ROOT/app/ui"
 PID_DIR="$PROJECT_ROOT/.pids"
 LOG_DIR="$PROJECT_ROOT/.logs"
 
@@ -105,7 +105,7 @@ start_api() {
     print_header "Start api"
 
     if [ ! -f "$API_ENV" ]; then
-        print_fail "app/api/.env not found, copy app/api/.env.example to app/api/.env"
+        print_fail "app/gateway/api/.env not found, copy app/gateway/api/.env.example to app/gateway/api/.env"
         return 1
     fi
 
@@ -207,7 +207,7 @@ start_ui() {
         "${COMPOSE[@]}" exec -T symfony composer install --no-interaction > /dev/null 2>&1
     fi
     if [ ! -x "$UI_DIR/bin/tailwind" ]; then
-        print_fail "ui: bin/tailwind missing, see ui/README.md"
+        print_fail "ui: bin/tailwind missing, see app/ui/README.md"
         return 1
     fi
     "${COMPOSE[@]}" exec -T symfony bin/tailwind -i assets/app.css -o public/build/app.css > /dev/null 2>&1
@@ -248,7 +248,7 @@ status_ui() {
 show_usage() {
     echo "Usage: $(basename "$0") {start|stop|restart|status} [api|ui|all]"
     echo ""
-    echo "  api      NestJS gateway (port $API_PORT, from app/api/.env)"
+    echo "  api      NestJS gateway (port $API_PORT, from app/gateway/api/.env)"
     echo "  ui       Symfony admin UI in Docker, PHP 8.4 (port $UI_PORT, WEB_PORT in Dockers/.env)"
     echo "  all      Both (default); the database is the shared devdb"
 }

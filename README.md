@@ -5,15 +5,15 @@ Gateway koji ChatGPT konektorima (OAuth) daje pristup tvojim MCP serverima i RES
 ## Lokalno
 
 1. Pokreni zajednički devdb (`~/projects/system/Dockers`, `127.0.0.1:3306`) i napravi bazu i korisnika `mcp_gateway`.
-2. U `app/`: `pnpm install`.
-3. Kopiraj `app/api/.env.example` u `app/api/.env` i popuni:
+2. U `app/gateway/`: `pnpm install`.
+3. Kopiraj `app/gateway/api/.env.example` u `app/gateway/api/.env` i popuni:
    - `DATABASE_*`
    - `GATEWAY_ISSUER`: javni origin gatewaya (lokalno `http://localhost:3010`)
    - `GATEWAY_ENCRYPTION_KEY` i `GATEWAY_JWT_SIGNING_KEY`: svaki sa `openssl rand -base64 32`
 4. Migracije: `pnpm --filter @mcp-gateway/api migration:run`
 5. Prvi admin, iz root foldera: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>` (posle koraka 7). Ispisuje privremenu lozinku, TOTP URI i QR kod za skeniranje.
 6. Start: `scripts/app-manager.sh start`, provera na `GET /health`.
-7. Admin aplikacija: podešavanje u `ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker `symfony` servis, PHP 8.4, Apache, http://localhost:11520).
+7. Admin aplikacija: podešavanje u `app/ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker `symfony` servis, PHP 8.4, Apache, http://localhost:11520).
 
 Ako konfiguracija ne valja, API se ne pokreće i ispiše sve greške.
 
@@ -33,7 +33,7 @@ Za `rest` se `openapi:` ili `tools:` blok upisuje kao YAML ili JSON. `openapi.sp
 
 U admin aplikaciji na `/users`: kreiranje, reset lozinke i TOTP, otključavanje, isključivanje, admin prava i pristup upstreamovima (`/users/<id>/access`). Na admin prijavu ulaze samo admini.
 
-Isto preko CLI u `app/api`:
+Isto preko CLI u `app/gateway/api`:
 
 - `pnpm user:create <email>`: običan korisnik, bez admin prava. Dva puta traži lozinku (bar 8 znakova, ne prikazuje se dok kucaš); lozinka je trajna. Ispisuje TOTP URI i QR kod za aplikaciju za autentifikaciju.
 - `pnpm user:grant <korisnik> <upstream>`: bez ovoga korisnik ne vidi nijedan upstream.

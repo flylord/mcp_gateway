@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Status
 
 Skeleton in progress. Commands:
-- `scripts/app-manager.sh start|stop|restart|status`: run the API on the host (port from `app/api/.env`, default 3010). Needs the shared devdb running.
-- In `app/`: `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.
+- `scripts/app-manager.sh start|stop|restart|status`: run the API on the host (port from `app/gateway/api/.env`, default 3010). Needs the shared devdb running.
+- In `app/gateway/`: `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.
 - Details in `.project_docs/`.
 
 ## Project management
@@ -38,7 +38,7 @@ An MCP gateway that lets ChatGPT custom connectors (OAuth only) reach Human's ow
 ## Agreed design
 
 **Stack and hosting**
-- Directory structure and tooling follow `~/projects/b2b`: `Dockers/`, `scripts/app-manager.sh`, `docs/`, `research_notes/`, and code in `app/` as a pnpm workspace with a NestJS API in `app/api`, shared code in `app/packages/*`, TypeORM migrations, Jest tests, CLI scripts as pnpm commands, pm2 config in `app/ecosystem.config.cjs`.
+- Directory structure and tooling follow `~/projects/b2b`: `Dockers/`, `scripts/app-manager.sh`, `docs/`, `research_notes/`, and code in `app/`, which holds exactly two apps: `app/gateway/` (pnpm workspace) and `app/ui/` (Symfony admin). Nothing else lives in `app/`, and no app lives outside it. The gateway workspace has a NestJS API in `app/gateway/api`, shared code in `app/gateway/packages/*`, TypeORM migrations, Jest tests, CLI scripts as pnpm commands, pm2 config in `app/gateway/ecosystem.config.cjs`.
 - Database is MariaDB. Locally the shared devdb (`~/projects/system/Dockers`, `127.0.0.1:3306`), as `project_manager` uses it; this project's `Dockers/` runs no database. In production the MyVesta MariaDB, database created in the MyVesta panel.
 - Docker is used only for local development, never in production.
 - `scripts/deploy.py` follows `~/projects/project_manager/scripts/deploy.py`: dry run by default, `--go` deploys (build, rsync, migrations, pm2 reload). Human runs it; Claude never does.
@@ -57,7 +57,7 @@ An MCP gateway that lets ChatGPT custom connectors (OAuth only) reach Human's ow
 - Access token 1 hour, refresh token 30 days with rotation, manual revoke of all tokens.
 
 **Users**
-- Multiple users; only admins (`users.is_admin`) create them, in the admin web app in `ui/` (Symfony) The admin app's console creates admins (`bin/console app:admin:create`); the gateway CLI creates plain users only.
+- Multiple users; only admins (`users.is_admin`) create them, in the admin web app in `app/ui/` (Symfony) The admin app's console creates admins (`bin/console app:admin:create`); the gateway CLI creates plain users only.
 - Login: username (an email address), password, TOTP. Lockout after 5 failed attempts.
 - Each user has an explicit list of allowed upstreams; default is none.
 - Rate limit: 60 tool calls per minute per user.

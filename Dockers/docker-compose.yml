@@ -54,7 +54,7 @@ services:
       retries: 5
       start_period: 40s
     volumes:
-      - "../ui:/var/www/html"
+      - "../app/ui:/var/www/html"
       - "./storage:/var/tmp:rw"
       - "./cache:/var/cache:rw"
       - "./bash_history:/home/${IMAGE_USER}/.bash_history"

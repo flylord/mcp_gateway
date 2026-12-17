@@ -28,15 +28,15 @@ You can run multiple projects simultaneously without interference. No need for `
 ### Database (shared `devdb` on `sharednet`)
 - Host: devdb:3306 (from the host: localhost:3306)
 - Database: mcp_gateway (tests: mcp_gateway_test)
-- User: mcp_gateway, password in `ui/.env.local`
-- The schema belongs to the gateway migrations in `app/api`.
+- User: mcp_gateway, password in `app/ui/.env.local`
+- The schema belongs to the gateway migrations in `app/gateway/api`.
 
 ### PHPMyAdmin (shared)
 - URL: http://localhost:2000
 
 ### Standalone database
 The local `db` and `phpmyadmin` services are in the `standalone` profile and do not start by default.
-Set `DB_HOST=db` in `.env`, point `ui/.env.local` at `db:3306`, then run `docker compose --profile standalone up -d`.
+Set `DB_HOST=db` in `.env`, point `app/ui/.env.local` at `db:3306`, then run `docker compose --profile standalone up -d`.
 The local database is on localhost:31520 and phpMyAdmin on http://localhost:11521.
 
 The gateway API runs on the host through `scripts/app-manager.sh`; Docker is never used in production.
@@ -54,7 +54,7 @@ Xdebug is enabled and configured for remote debugging.
    - Host: localhost
    - Port: 11520
    - Debugger: Xdebug
-   - Use path mappings: Map ui/ to /var/www/html
+   - Use path mappings: Map app/ui/ to /var/www/html
 
 ### VS Code Setup
 Add to .vscode/launch.json:
@@ -68,7 +68,7 @@ Add to .vscode/launch.json:
             "request": "launch",
             "port": 9003,
             "pathMappings": {
-                "/var/www/html": "${workspaceFolder}/ui"
+                "/var/www/html": "${workspaceFolder}/app/ui"
             }
         }
     ]

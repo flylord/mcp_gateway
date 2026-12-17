@@ -4,11 +4,11 @@ MariaDB through TypeORM 1.1.3 with the `mysql2` driver. Schema changes only by m
 
 ## Code
 
-- `app/api/src/database/database-env.ts`: `loadDatabaseEnv()` reads `DATABASE_*`, names every missing variable, validates the port, accepts a database name override (used by tests).
-- `app/api/src/database/data-source.ts`: `migrations` list, `dataSourceOptions()`, `createDataSource()` (charset `utf8mb4_unicode_ci`, timezone `Z`).
-- `app/api/src/database/database.module.ts`: `DatabaseModule.forRoot(env)` wraps `TypeOrmModule.forRoot` with `autoLoadEntities`. Imported by `AppModule.forRoot`. Code uses raw SQL through the injected TypeORM `DataSource`; no entities.
-- `app/api/src/database/migrations-runner.ts`: `runMigrations()` (transaction per migration, returns executed names), `revertAllMigrations()`.
-- `app/api/src/database/run-migrations.ts`: entry point for `pnpm migration:run`.
+- `app/gateway/api/src/database/database-env.ts`: `loadDatabaseEnv()` reads `DATABASE_*`, names every missing variable, validates the port, accepts a database name override (used by tests).
+- `app/gateway/api/src/database/data-source.ts`: `migrations` list, `dataSourceOptions()`, `createDataSource()` (charset `utf8mb4_unicode_ci`, timezone `Z`).
+- `app/gateway/api/src/database/database.module.ts`: `DatabaseModule.forRoot(env)` wraps `TypeOrmModule.forRoot` with `autoLoadEntities`. Imported by `AppModule.forRoot`. Code uses raw SQL through the injected TypeORM `DataSource`; no entities.
+- `app/gateway/api/src/database/migrations-runner.ts`: `runMigrations()` (transaction per migration, returns executed names), `revertAllMigrations()`.
+- `app/gateway/api/src/database/run-migrations.ts`: entry point for `pnpm migration:run`.
 
 ## Tables (migration `1765000000000-initial-schema.ts`)
 
@@ -41,7 +41,7 @@ Moves the upstream list into the database. Deletes all rows of `user_upstreams` 
 
 ## Writers
 
-The gateway API and the admin app in `ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, `user_upstreams`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
+The gateway API and the admin app in `app/ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, `user_upstreams`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
 
 ## Local databases
 

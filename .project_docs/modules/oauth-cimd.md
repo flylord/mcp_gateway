@@ -4,8 +4,8 @@
 Resolves and validates ChatGPT's Client ID Metadata Document. Only `client_id` URLs on `https://chatgpt.com/oauth/...` are accepted. DCR is off (no `registration_endpoint`). The authorize endpoint that will call this does not exist yet.
 
 ## Entry points and key files
-- `app/api/src/oauth/client-metadata.ts`: `isAllowedClientId`, `ClientMetadataResolver`, `ClientRegistrationError`, `Fetcher` type
-- `app/api/src/oauth/client-metadata.provider.ts`: `CLIENT_METADATA_FETCHER` token (default global `fetch`) and the `ClientMetadataResolver` provider, registered in `AppModule.forRoot`
+- `app/gateway/api/src/oauth/client-metadata.ts`: `isAllowedClientId`, `ClientMetadataResolver`, `ClientRegistrationError`, `Fetcher` type
+- `app/gateway/api/src/oauth/client-metadata.provider.ts`: `CLIENT_METADATA_FETCHER` token (default global `fetch`) and the `ClientMetadataResolver` provider, registered in `AppModule.forRoot`
 
 ## Behavior
 - `isAllowedClientId(id)`: true only for a canonical URL (`new URL(id).href === id`) with scheme https, host exactly `chatgpt.com`, no port, no userinfo, no fragment, path under `/oauth/` with something after it.
@@ -16,5 +16,5 @@ Resolves and validates ChatGPT's Client ID Metadata Document. Only `client_id` U
 - Errors are `ClientRegistrationError` with `code` `invalid_client` (id, fetch or document problems) or `invalid_request` (unregistered `redirect_uri`).
 
 ## Tests and verification
-- `app/api/src/oauth/client-metadata.spec.ts`: unit tests with a fake fetcher, never the real chatgpt.com
-- `app/api/test/client-metadata.e2e-spec.ts`: DI wiring, fetcher overridden through `CLIENT_METADATA_FETCHER`
+- `app/gateway/api/src/oauth/client-metadata.spec.ts`: unit tests with a fake fetcher, never the real chatgpt.com
+- `app/gateway/api/test/client-metadata.e2e-spec.ts`: DI wiring, fetcher overridden through `CLIENT_METADATA_FETCHER`

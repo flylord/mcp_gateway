@@ -1,6 +1,6 @@
 # MCP Gateway admin
 
-Symfony app for managing the gateway's MCP servers, users and access. It shares the gateway's MariaDB database and `GATEWAY_ENCRYPTION_KEY`; the gateway owns the schema, so run the gateway migrations first (`pnpm migration:run` in `app/api`).
+Symfony app for managing the gateway's MCP servers, users and access. It shares the gateway's MariaDB database and `GATEWAY_ENCRYPTION_KEY`; the gateway owns the schema, so run the gateway migrations first (`pnpm migration:run` in `app/gateway/api`).
 
 ## Setup
 
@@ -14,7 +14,7 @@ bin/tailwind -i assets/app.css -o public/build/app.css --minify
 
 ```
 DATABASE_URL=mysql://<user>:<password>@devdb:3306/mcp_gateway
-GATEWAY_ENCRYPTION_KEY=<same value as app/api/.env>
+GATEWAY_ENCRYPTION_KEY=<same value as app/gateway/api/.env>
 GATEWAY_PUBLIC_URL=<gateway public origin, used for ChatGPT URLs>
 ```
 

@@ -4,13 +4,13 @@
 Server rendered sign in for a pending `/authorize` request: username, password, TOTP code, lockout, and a forced password change on first login. On success it calls `AuthorizationService.complete()` and redirects to the client. Every authorization needs a fresh login. Without `request` (standalone) the page signs the user in to the My tokens page instead, see [tokens.md](tokens.md).
 
 ## Key files
-- `app/api/src/login/login.controller.ts`: `GET /login`, `POST /login`, `POST /login/password`
-- `app/api/src/login/login-page.ts`: HTML templates, `escapeHtml()`
-- `app/api/src/login/csrf.ts`: `LoginCsrf`, `readCookie()`, cookie `gw_login`
-- `app/api/src/login/password-change-tickets.ts`: in memory tickets, 5 minute TTL
-- `app/api/src/login/login.provider.ts`: Nest providers
-- `app/api/src/auth/login-service.ts`: `LoginService.authenticate()`, `changePassword()`, `MAX_FAILED_LOGINS` (5), `MIN_PASSWORD_LENGTH` (8)
-- `app/api/src/auth/totp.ts`: `verifyTotp()` accepts the current 30 s step and one either side
+- `app/gateway/api/src/login/login.controller.ts`: `GET /login`, `POST /login`, `POST /login/password`
+- `app/gateway/api/src/login/login-page.ts`: HTML templates, `escapeHtml()`
+- `app/gateway/api/src/login/csrf.ts`: `LoginCsrf`, `readCookie()`, cookie `gw_login`
+- `app/gateway/api/src/login/password-change-tickets.ts`: in memory tickets, 5 minute TTL
+- `app/gateway/api/src/login/login.provider.ts`: Nest providers
+- `app/gateway/api/src/auth/login-service.ts`: `LoginService.authenticate()`, `changePassword()`, `MAX_FAILED_LOGINS` (5), `MIN_PASSWORD_LENGTH` (8)
+- `app/gateway/api/src/auth/totp.ts`: `verifyTotp()` accepts the current 30 s step and one either side
 
 ## Flow
 1. `GET /login?request=<id>`: unknown or expired id gives 400; no or empty `request` renders the standalone form. Otherwise sets `gw_login` (random, `Path=/login; HttpOnly; SameSite=Strict; Max-Age=1800`, `Secure` when the issuer is https) unless already present, and renders the form with the client name, upstream name and a CSRF token (HMAC of the cookie value with a key derived from `GATEWAY_JWT_SIGNING_KEY`).
@@ -31,4 +31,4 @@ All responses: `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Pol
 - Pending requests and password change tickets are in memory and lost on restart.
 
 ## Tests
-`app/api/test/login.e2e-spec.ts`; `verifyTotp` in `app/api/src/auth/totp.spec.ts`.
+`app/gateway/api/test/login.e2e-spec.ts`; `verifyTotp` in `app/gateway/api/src/auth/totp.spec.ts`.

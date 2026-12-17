@@ -6,12 +6,12 @@ Validates `GET /authorize`, keeps the request server side until login, then issu
 
 ## Key files
 
-- `app/api/src/oauth/authorize.ts`: `AuthorizationService` (`start`, `pending`, `complete`), `UpstreamGrants`, `UPSTREAM_GRANTS`, `AuthenticatedUser`
-- `app/api/src/oauth/authorize.controller.ts`: `GET /authorize`
-- `app/api/src/oauth/authorize.provider.ts`: Nest providers
-- `app/api/src/oauth/pending-authorizations.ts`: `PendingAuthorizations`, in memory, 10 minute TTL, opaque 43 character id
-- `app/api/src/oauth/auth-codes.ts`: `AuthCodeStore`, `AUTH_CODE_STORE`, `DbAuthCodeStore` (wired: `auth_codes` table, SHA-256 hash as key, `expires_at` 60 s after insert by database clock, `consume` marks `used_at` with one conditional `UPDATE` so a code works once), `InMemoryAuthCodeStore` (unit tests only)
-- `app/api/src/oauth/db-grants.ts`: `DbUpstreamGrants`, wired as `UPSTREAM_GRANTS`, reads `user_upstreams`
+- `app/gateway/api/src/oauth/authorize.ts`: `AuthorizationService` (`start`, `pending`, `complete`), `UpstreamGrants`, `UPSTREAM_GRANTS`, `AuthenticatedUser`
+- `app/gateway/api/src/oauth/authorize.controller.ts`: `GET /authorize`
+- `app/gateway/api/src/oauth/authorize.provider.ts`: Nest providers
+- `app/gateway/api/src/oauth/pending-authorizations.ts`: `PendingAuthorizations`, in memory, 10 minute TTL, opaque 43 character id
+- `app/gateway/api/src/oauth/auth-codes.ts`: `AuthCodeStore`, `AUTH_CODE_STORE`, `DbAuthCodeStore` (wired: `auth_codes` table, SHA-256 hash as key, `expires_at` 60 s after insert by database clock, `consume` marks `used_at` with one conditional `UPDATE` so a code works once), `InMemoryAuthCodeStore` (unit tests only)
+- `app/gateway/api/src/oauth/db-grants.ts`: `DbUpstreamGrants`, wired as `UPSTREAM_GRANTS`, reads `user_upstreams`
 
 ## Flow
 
@@ -27,4 +27,4 @@ Validates `GET /authorize`, keeps the request server side until login, then issu
 
 ## Tests
 
-`app/api/src/oauth/authorize.spec.ts`, `app/api/test/authorize.e2e-spec.ts` (fake fetcher; real users and grants on the test database; checks the stored hash, 60 s TTL, single use and expiry).
+`app/gateway/api/src/oauth/authorize.spec.ts`, `app/gateway/api/test/authorize.e2e-spec.ts` (fake fetcher; real users and grants on the test database; checks the stored hash, 60 s TTL, single use and expiry).
