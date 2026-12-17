@@ -64,6 +64,16 @@ describe('ClientMetadataResolver', () => {
     expect(fetcher.calls[0]).toMatchObject({ url: clientId, init: { redirect: 'error' } });
   });
 
+  it('accepts a confidential default that also supports none', async () => {
+    const fetcher = jsonFetcher(doc({ token_endpoint_auth_method: 'private_key_jwt', token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] }));
+    await expect(new ClientMetadataResolver(fetcher).resolve(clientId)).resolves.toMatchObject({ clientId });
+  });
+
+  it.each([undefined, ['private_key_jwt'], 'none'])('rejects private_key_jwt with supported methods %p', async (supported) => {
+    const fetcher = jsonFetcher(doc({ token_endpoint_auth_method: 'private_key_jwt', token_endpoint_auth_methods_supported: supported }));
+    await expectCode(new ClientMetadataResolver(fetcher).resolve(clientId), 'invalid_client');
+  });
+
   it('rejects a foreign client_id without fetching', async () => {
     const fetcher = jsonFetcher(doc());
     await expectCode(new ClientMetadataResolver(fetcher).resolve('https://evil.com/oauth/x'), 'invalid_client');

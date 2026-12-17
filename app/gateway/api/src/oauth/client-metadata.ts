@@ -49,6 +49,15 @@ function invalidClient(message: string): ClientRegistrationError {
   return new ClientRegistrationError('invalid_client', message);
 }
 
+function supportsPublicAuth(doc: Record<string, unknown>): boolean {
+  const method = doc.token_endpoint_auth_method;
+  if (method === undefined || method === 'none') {
+    return true;
+  }
+  const supported = doc.token_endpoint_auth_methods_supported;
+  return Array.isArray(supported) && supported.includes('none');
+}
+
 function parseDocument(clientId: string, raw: unknown): ClientMetadata {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw invalidClient('client metadata is not a JSON object');
@@ -66,7 +75,7 @@ function parseDocument(clientId: string, raw: unknown): ClientMetadata {
       throw invalidClient('client metadata has an invalid redirect_uri');
     }
   }
-  if (doc.token_endpoint_auth_method !== undefined && doc.token_endpoint_auth_method !== 'none') {
+  if (!supportsPublicAuth(doc)) {
     throw invalidClient('client must be a public client');
   }
   return {
