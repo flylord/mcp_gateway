@@ -33,7 +33,7 @@ SYNC_FILES = [
 ]
 PROTECTED = [".env"]
 SHARED_ENV = ".env.prod"
-UI_EXCLUDES = ["/.env", ".env.local", ".env.*.local", ".env.dev", ".env.test", ".env.prod", "var/", "vendor/",
+UI_EXCLUDES = [".env*", "var/", "vendor/",
                "tests/", ".phpunit.cache/", ".deptrac.cache", "bin/tailwind", "bin/interop-fixture.php"]
 REQUIRED_KEYS = ["REMOTE_USER", "REMOTE_HOST", "REMOTE_GATEWAY_PATH", "REMOTE_UI_PATH"]
 
@@ -76,7 +76,6 @@ def gateway_post_deploy_command(gateway_path):
     return (
         "set -e; "
         "[ -s ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh; "
-        f"test -f {env_file}; "
         f"cd {root} && "
         "pnpm install --prod --frozen-lockfile && "
         f"cd {api} && "
@@ -87,15 +86,11 @@ def gateway_post_deploy_command(gateway_path):
     )
 
 
-def ui_post_deploy_command(ui_path, gateway_path):
+def ui_post_deploy_command(ui_path):
     ui = shlex.quote(ui_path)
-    env_file = shlex.quote(f"{gateway_path}/{SHARED_ENV}")
     return (
         "set -e; "
-        f"test -f {env_file}; "
         f"cd {ui} && "
-        "rm -f .env && "
-        f"cp {env_file} .env && "
         "APP_ENV=prod composer install --no-dev --optimize-autoloader --no-interaction && "
         "APP_ENV=prod php bin/console cache:clear"
     )
@@ -165,7 +160,7 @@ def deploy(env, go):
     print("[POST DEPLOY: GATEWAY]")
     remote_step(remote, gateway_post_deploy_command(gateway_path), go, password)
     print("[POST DEPLOY: UI]")
-    remote_step(remote, ui_post_deploy_command(ui_path, gateway_path), go, password)
+    remote_step(remote, ui_post_deploy_command(ui_path), go, password)
     if go:
         print("[OK] Deploy complete")
     else:
