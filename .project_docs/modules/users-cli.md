@@ -14,7 +14,7 @@ Admin management of gateway users, their upstream grants and their OAuth tokens.
 ## Commands
 Run in `app/api` as `pnpm <command>` (each builds first, then runs `dist/cli/main.js`):
 
-- `user:create <username>`: plain user, `is_admin` stays 0. Prints a temporary password and the TOTP URI. Username `^[a-z0-9][a-z0-9._-]{1,63}$`.
+- `user:create <email> [--password <password>]`: plain user, `is_admin` stays 0. The username is the email, trimmed and lowercased, at most 64 characters. Without `--password` a random password is generated. Either way the password is temporary (`must_change_password = 1`). Prints the password, the TOTP URI and a QR code for an authenticator app (package `qrcode`). Options are parsed by `runCommand()` in `app/api/src/cli/commands.ts`; an unknown option or one without a value is an error.
 - `user:reset-password <username>`: new temporary password, sets `must_change_password`, clears failed logins and lock.
 - `user:reset-totp <username>`: new TOTP secret, prints URI.
 - `user:disable <username>`: sets `disabled`, revokes the user's tokens (refresh, codes, access). `user:enable <username>` clears it.

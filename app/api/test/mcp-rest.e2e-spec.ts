@@ -55,10 +55,10 @@ describeDb('rest upstream served by the gateway', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
-    await admin.createUser('alice');
-    await admin.grant('alice', 'api');
-    await admin.grant('alice', 'api_missing');
-    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
+    await admin.createUser('alice@example.com');
+    await admin.grant('alice@example.com', 'api');
+    await admin.grant('alice@example.com', 'api_missing');
+    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
     await db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, 'api', sealCredential(config.env.encryptionKey, userId, 'api', 'alice-key')]);
     for (const name of ['api', 'api_missing', 'other']) {
       tokens[name] = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/${name}`, scope: undefined });

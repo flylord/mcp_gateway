@@ -15,7 +15,9 @@ use Endroid\QrCode\Writer\SvgWriter;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class UserService {
-    public const string USERNAME_PATTERN = '/^[a-z0-9][a-z0-9._-]{1,63}$/';
+    public const string USERNAME_PATTERN = '/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/';
+
+    public const int USERNAME_MAX_LENGTH = 64;
 
     public function __construct(
         private UserRepository $users,
@@ -36,9 +38,10 @@ final readonly class UserService {
     }
 
     /** @return array{error: string|null, credentials: UserCredentials|null} */
-    public function create(string $username, bool $admin = false): array {
-        if (preg_match(self::USERNAME_PATTERN, $username) !== 1) {
-            return ['error' => 'The username must be 2 to 64 lowercase letters, digits, ".", "_" or "-", starting with a letter or digit.', 'credentials' => null];
+    public function create(string $email, bool $admin = false): array {
+        $username = strtolower(trim($email));
+        if (preg_match(self::USERNAME_PATTERN, $username) !== 1 || strlen($username) > self::USERNAME_MAX_LENGTH) {
+            return ['error' => 'The username must be an email address of at most 64 characters.', 'credentials' => null];
         }
         if ($this->users->usernameExists($username)) {
             return ['error' => 'A user with this username already exists.', 'credentials' => null];

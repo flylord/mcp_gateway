@@ -103,9 +103,9 @@ describeDb('login page', () => {
   });
 
   it('logs in with password and TOTP and redirects to the client with a code', async () => {
-    const alice = await createUser('alice');
+    const alice = await createUser('alice@example.com');
     const { agent, requestId, csrf } = await openLogin();
-    const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice', password: alice.password, totp: alice.totp() });
+    const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: alice.password, totp: alice.totp() });
     expect(response.status).toBe(302);
     const location = new URL(response.headers.location!);
     expect(`${location.origin}${location.pathname}`).toBe(redirectUri);
@@ -115,55 +115,55 @@ describeDb('login page', () => {
   });
 
   it('redirects with access_denied when the user has no grant', async () => {
-    const bob = await createUser('bob', { grant: false });
+    const bob = await createUser('bob@example.com', { grant: false });
     const { agent, requestId, csrf } = await openLogin();
-    const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'bob', password: bob.password, totp: bob.totp() });
+    const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'bob@example.com', password: bob.password, totp: bob.totp() });
     expect(response.status).toBe(302);
     expect(new URL(response.headers.location!).searchParams.get('error')).toBe('access_denied');
   });
 
   it('rejects a post without a valid CSRF token or cookie', async () => {
-    const alice = await createUser('alice');
+    const alice = await createUser('alice@example.com');
     const { agent, requestId } = await openLogin();
-    const body = { request: requestId, username: 'alice', password: alice.password, totp: alice.totp() };
+    const body = { request: requestId, username: 'alice@example.com', password: alice.password, totp: alice.totp() };
     expect((await agent.post('/login').type('form').send({ ...body, csrf: 'forged' })).status).toBe(403);
     const { csrf } = await openLogin();
     expect((await request(app.getHttpServer()).post('/login').type('form').send({ ...body, csrf })).status).toBe(403);
   });
 
   it('rejects a wrong TOTP code and counts the failure', async () => {
-    const alice = await createUser('alice');
+    const alice = await createUser('alice@example.com');
     const { agent, requestId, csrf } = await openLogin();
-    const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice', password: alice.password, totp: '000000' === alice.totp() ? '111111' : '000000' });
+    const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: alice.password, totp: '000000' === alice.totp() ? '111111' : '000000' });
     expect(response.status).toBe(401);
     expect(response.text).toContain('Invalid username, password or code');
     expect(field(response.text, 'request')).toBe(requestId);
-    expect((await user('alice')).failed_logins).toBe(1);
+    expect((await user('alice@example.com')).failed_logins).toBe(1);
   });
 
   it('locks the account after 5 failures, even for the right password', async () => {
-    const alice = await createUser('alice');
+    const alice = await createUser('alice@example.com');
     const { agent, requestId, csrf } = await openLogin();
     for (let i = 0; i < 5; i++) {
-      const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice', password: 'wrong', totp: alice.totp() });
+      const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: 'wrong', totp: alice.totp() });
       expect(response.status).toBe(401);
     }
-    const row = await user('alice');
+    const row = await user('alice@example.com');
     expect(row.failed_logins).toBe(5);
     expect(row.locked_until).not.toBeNull();
-    const locked = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice', password: alice.password, totp: alice.totp() });
+    const locked = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: alice.password, totp: alice.totp() });
     expect(locked.status).toBe(401);
-    await admin.unlock('alice');
-    const ok = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice', password: alice.password, totp: alice.totp() });
+    await admin.unlock('alice@example.com');
+    const ok = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: alice.password, totp: alice.totp() });
     expect(ok.status).toBe(302);
-    expect((await user('alice')).failed_logins).toBe(0);
+    expect((await user('alice@example.com')).failed_logins).toBe(0);
   });
 
   it('refuses a disabled user and an unknown user with the same message', async () => {
-    const alice = await createUser('alice');
-    await admin.disable('alice');
+    const alice = await createUser('alice@example.com');
+    await admin.disable('alice@example.com');
     const { agent, requestId, csrf } = await openLogin();
-    const disabled = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice', password: alice.password, totp: alice.totp() });
+    const disabled = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: alice.password, totp: alice.totp() });
     const unknown = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'nobody', password: 'x', totp: '123456' });
     expect(disabled.status).toBe(401);
     expect(unknown.status).toBe(401);
@@ -172,9 +172,9 @@ describeDb('login page', () => {
   });
 
   it('requires a temporary password to be changed on first login', async () => {
-    const carol = await createUser('carol', { changed: false });
+    const carol = await createUser('carol@example.com', { changed: false });
     const { agent, requestId, csrf } = await openLogin();
-    const first = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'carol', password: carol.password, totp: carol.totp() });
+    const first = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'carol@example.com', password: carol.password, totp: carol.totp() });
     expect(first.status).toBe(200);
     expect(first.text).toContain('name="new_password"');
     const ticket = field(first.text, 'ticket');
@@ -190,7 +190,7 @@ describeDb('login page', () => {
     const done = await agent.post('/login/password').type('form').send({ ticket, csrf: pageCsrf, new_password: NEW_PASSWORD, confirm_password: NEW_PASSWORD });
     expect(done.status).toBe(302);
     expect(new URL(done.headers.location!).searchParams.get('code')).toBeTruthy();
-    const row = await user('carol');
+    const row = await user('carol@example.com');
     expect(row.must_change_password).toBe(0);
     expect(await verifyPassword(row.password_hash, NEW_PASSWORD)).toBe(true);
 
@@ -199,8 +199,8 @@ describeDb('login page', () => {
   });
 
   it('flags the password for change again after an admin reset', async () => {
-    await createUser('alice');
-    await admin.resetPassword('alice');
-    expect((await user('alice')).must_change_password).toBe(1);
+    await createUser('alice@example.com');
+    await admin.resetPassword('alice@example.com');
+    expect((await user('alice@example.com')).must_change_password).toBe(1);
   });
 });

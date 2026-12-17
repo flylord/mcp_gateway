@@ -49,9 +49,9 @@ describeDb('upstream credential injection', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
-    await admin.createUser('alice');
-    for (const name of names) await admin.grant('alice', name);
-    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
+    await admin.createUser('alice@example.com');
+    for (const name of names) await admin.grant('alice@example.com', name);
+    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
     const store = (upstream: string, secret: string) =>
       db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, upstream, sealCredential(config.env.encryptionKey, userId, upstream, secret)]);
     await store('user_bearer', 'alice-token');

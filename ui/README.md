@@ -26,7 +26,7 @@ The app runs in the `symfony` container on the shared `sharednet` network, so th
 
 From the repo root: `scripts/app-manager.sh start ui` (Apache in `Dockers/docker-compose.yml`, http://localhost:11520, Tailwind built and watched). Every PHP command runs in the container: `docker compose -f Dockers/docker-compose.yml exec symfony <command>`.
 
-The first admin is created with `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <username>`. It prints the temporary password, the TOTP URI and a QR code to scan.
+The first admin is created with `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>`. It prints the temporary password, the TOTP URI and a QR code to scan.
 
 ## Test
 

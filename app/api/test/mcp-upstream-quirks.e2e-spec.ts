@@ -42,9 +42,9 @@ describeDb('known upstream quirks through the proxy', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer });
-    await admin.createUser('alice');
-    for (const name of names) await admin.grant('alice', name);
-    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
+    await admin.createUser('alice@example.com');
+    for (const name of names) await admin.grant('alice@example.com', name);
+    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
     const tokens: Record<string, string> = {};
     for (const name of names) {
       tokens[name] = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/${name}`, scope: undefined });

@@ -14,7 +14,7 @@ MariaDB through TypeORM 1.1.3 with the `mysql2` driver. Schema changes only by m
 
 All InnoDB, `utf8mb4_unicode_ci`, timestamps `datetime(3)`.
 
-- `users`: id, username (unique), password_hash, totp_secret (varbinary, encrypted), failed_logins, locked_until, disabled, created_at.
+- `users`: id, username (unique, an email address), password_hash, totp_secret (varbinary, encrypted), failed_logins, locked_until, disabled, created_at.
 - `user_upstreams`: PK (user_id, upstream_name), created_at. Explicit grant per upstream.
 - `user_credentials`: PK (user_id, upstream_name), credential (varbinary, encrypted), key_version, updated_at.
 - `auth_codes`: code_hash (PK), user_id, client_id, redirect_uri, code_challenge, resource, scope, expires_at, used_at, created_at.

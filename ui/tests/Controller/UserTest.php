@@ -20,9 +20,9 @@ final class UserTest extends WebTestCase {
         $this->client = self::createClient();
         $this->db = new Db($this->client);
         $this->db->reset();
-        $admin = $this->db->createUser('boss');
+        $admin = $this->db->createUser('boss@example.com');
         $this->adminId = $admin['id'];
-        $this->db->login('boss', $admin['totp']);
+        $this->db->login('boss@example.com', $admin['totp']);
     }
 
     private function create(string $username): void {
@@ -45,13 +45,13 @@ final class UserTest extends WebTestCase {
     }
 
     public function testCreateShowsPasswordAndQrOnceAndStoresSafely(): void {
-        $this->create('alice');
+        $this->create('Alice@Example.com');
         self::assertResponseIsSuccessful();
         $password = $this->client->getCrawler()->filter('[data-temp-password]')->text();
         self::assertSame(24, strlen($password));
         self::assertSelectorExists('img[alt="TOTP QR code"]');
         self::assertSelectorTextContains('body', 'otpauth://totp/');
-        $row = $this->db->user('alice');
+        $row = $this->db->user('alice@example.com');
         self::assertStringStartsWith('$argon2id$', (string) $row['password_hash']);
         self::assertTrue(password_verify($password, (string) $row['password_hash']));
         self::assertSame(20, strlen(SecretBox::open($this->db->key(), (string) $row['totp_secret'])));
@@ -62,15 +62,15 @@ final class UserTest extends WebTestCase {
     }
 
     public function testUsernamePattern(): void {
-        $this->create('A');
+        $this->create('not-an-email');
         self::assertResponseRedirects('/users');
-        self::assertSame([], $this->db->user('A'));
+        self::assertSame([], $this->db->user('not-an-email'));
         $this->client->followRedirect();
         self::assertSelectorTextContains('body', 'username');
     }
 
     public function testDuplicateUsernameIsRejected(): void {
-        $this->create('boss');
+        $this->create('boss@example.com');
         self::assertResponseRedirects('/users');
         $this->client->followRedirect();
         self::assertSelectorTextContains('body', 'already exists');
@@ -110,7 +110,7 @@ final class UserTest extends WebTestCase {
     public function testUnlockClearsTheLock(): void {
         $id = $this->db->createUser('alice', admin: false, extra: ['failed_logins' => 5, 'locked_until' => '2099-01-01'])['id'];
         $this->action($id, 'unlock');
-        $row = $this->db->user('alice');
+        $row = $this->db->user('alice@example.com');
         self::assertSame(0, (int) $row['failed_logins']);
         self::assertNull($row['locked_until']);
     }
@@ -125,7 +125,7 @@ final class UserTest extends WebTestCase {
 
     public function testAnAdminCannotDisableOrDemoteThemselves(): void {
         $this->client->request('POST', sprintf('/users/%d/disable', $this->adminId), ['_csrf_token' => 'x']);
-        self::assertSame(0, (int) $this->db->user('boss')['disabled']);
+        self::assertSame(0, (int) $this->db->user('boss@example.com')['disabled']);
         $crawler = $this->client->request('GET', '/users');
         self::assertCount(0, $crawler->filter(sprintf('form[action="/users/%d/disable"]', $this->adminId)));
         self::assertCount(0, $crawler->filter(sprintf('form[action="/users/%d/admin"]', $this->adminId)));
@@ -136,6 +136,6 @@ final class UserTest extends WebTestCase {
         $crawler = $this->client->request('GET', '/users');
         $form = $crawler->filter(sprintf('form[action="/users/%d/disable"]', $id))->form();
         $this->client->request('POST', sprintf('/users/%d/disable', $this->adminId), ['_csrf_token' => $form->getValues()['_csrf_token']]);
-        self::assertSame(0, (int) $this->db->user('boss')['disabled']);
+        self::assertSame(0, (int) $this->db->user('boss@example.com')['disabled']);
     }
 }

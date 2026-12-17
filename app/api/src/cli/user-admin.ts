@@ -18,7 +18,8 @@ export interface UserSummary {
   createdAt: Date;
 }
 
-const USERNAME = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const MAX_USERNAME = 64;
 
 /** Admin operations on users, upstream grants and tokens; used by the CLI. */
 export class UserAdmin {
@@ -27,22 +28,26 @@ export class UserAdmin {
     private readonly options: UserAdminOptions,
   ) {}
 
-  async createUser(username: string): Promise<{ password: string; totpUri: string }> {
-    if (!USERNAME.test(username)) {
-      throw new Error(`Invalid username: ${username} (lowercase letters, digits, . _ -, 2 to 64 characters)`);
+  async createUser(email: string, chosenPassword?: string): Promise<{ username: string; password: string; totpUri: string }> {
+    const username = email.trim().toLowerCase();
+    if (!EMAIL.test(username) || username.length > MAX_USERNAME) {
+      throw new Error(`Invalid username: ${email} (an email address, at most ${MAX_USERNAME} characters)`);
+    }
+    if (chosenPassword !== undefined && chosenPassword.length === 0) {
+      throw new Error('The password must not be empty');
     }
     const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
     if (existing.length > 0) {
       throw new Error(`User already exists: ${username}`);
     }
-    const password = generatePassword();
+    const password = chosenPassword ?? generatePassword();
     const secret = generateTotpSecret();
     await this.db.query('INSERT INTO users (username, password_hash, totp_secret) VALUES (?, ?, ?)', [
       username,
       await hashPassword(password),
       seal(this.options.encryptionKey, secret),
     ]);
-    return { password, totpUri: totpUri(secret, username, this.options.issuer) };
+    return { username, password, totpUri: totpUri(secret, username, this.options.issuer) };
   }
 
   async resetPassword(username: string): Promise<string> {

@@ -30,7 +30,7 @@ describeDb('tool call rate limit', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
-    for (const name of ['alice', 'bob']) {
+    for (const name of ['alice@example.com', 'bob@example.com']) {
       await admin.createUser(name);
       await admin.grant(name, 'up');
       const userId = (await db.query('SELECT id FROM users WHERE username = ?', [name]))[0].id;
@@ -48,18 +48,18 @@ describeDb('tool call rate limit', () => {
     request(app.getHttpServer()).post('/mcp/up').set('Authorization', `Bearer ${tokens[user]}`).set('Accept', accept).send(body as object);
 
   it('allows 60 tool calls per minute, counts batches, ignores other methods and answers 429 after that', async () => {
-    const batch = await post('alice', [call(1), call(2), { jsonrpc: '2.0', id: 3, method: 'tools/list' }]);
+    const batch = await post('alice@example.com', [call(1), call(2), { jsonrpc: '2.0', id: 3, method: 'tools/list' }]);
     expect(batch.status).not.toBe(429);
     expect(server.requests).toHaveLength(1);
-    for (let i = 0; i < 58; i++) expect((await post('alice', call(10 + i))).status).toBe(200);
-    expect((await post('alice', { jsonrpc: '2.0', id: 99, method: 'tools/list' })).status).toBe(200);
+    for (let i = 0; i < 58; i++) expect((await post('alice@example.com', call(10 + i))).status).toBe(200);
+    expect((await post('alice@example.com', { jsonrpc: '2.0', id: 99, method: 'tools/list' })).status).toBe(200);
     server.reset();
-    const over = await post('alice', call(100));
+    const over = await post('alice@example.com', call(100));
     expect(over.status).toBe(429);
     expect(over.body.error).toBe('rate_limited');
     expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
     expect(server.requests).toHaveLength(0);
-    expect((await post('alice', { jsonrpc: '2.0', id: 101, method: 'tools/list' })).status).toBe(200);
-    expect((await post('bob', call(1))).status).toBe(200);
+    expect((await post('alice@example.com', { jsonrpc: '2.0', id: 101, method: 'tools/list' })).status).toBe(200);
+    expect((await post('bob@example.com', call(1))).status).toBe(200);
   });
 });

@@ -64,37 +64,37 @@ describeDb('GET /authorize', () => {
   });
 
   it('redirects to login, then a granted user gets a single use code stored by hash', async () => {
-    await admin.createUser('alice');
-    await admin.grant('alice', 'b2b');
+    await admin.createUser('alice@example.com');
+    await admin.grant('alice@example.com', 'b2b');
     const response = await request(app.getHttpServer()).get('/authorize').query(query);
     expect(response.status).toBe(302);
     expect(response.headers['cache-control']).toBe('no-store');
     const login = new URL(response.headers.location!);
     expect(`${login.origin}${login.pathname}`).toBe(`${issuer}/login`);
-    const location = new URL(await app.get(AuthorizationService).complete(login.searchParams.get('request')!, { id: await userId('alice'), username: 'alice' }));
+    const location = new URL(await app.get(AuthorizationService).complete(login.searchParams.get('request')!, { id: await userId('alice@example.com'), username: 'alice@example.com' }));
     const code = location.searchParams.get('code')!;
     expect(code).toBeTruthy();
     const [row] = await db.query('SELECT code_hash, TIMESTAMPDIFF(SECOND, created_at, expires_at) AS ttl FROM auth_codes');
     expect(row.code_hash).toBe(createHash('sha256').update(code).digest('hex'));
     expect(Number(row.ttl)).toBe(60);
     const codes = app.get<AuthCodeStore>(AUTH_CODE_STORE);
-    expect(await codes.consume(code)).toMatchObject({ userId: await userId('alice'), resource: query.resource, codeChallenge: query.code_challenge });
+    expect(await codes.consume(code)).toMatchObject({ userId: await userId('alice@example.com'), resource: query.resource, codeChallenge: query.code_challenge });
     expect(await codes.consume(code)).toBeUndefined();
     expect(location.searchParams.get('state')).toBe('xyz');
     expect(location.searchParams.get('iss')).toBe(issuer);
   });
 
   it('denies a user without a grant in user_upstreams', async () => {
-    await admin.createUser('bob');
-    const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('bob'), username: 'bob' }));
+    await admin.createUser('bob@example.com');
+    const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('bob@example.com'), username: 'bob@example.com' }));
     expect(location.searchParams.get('error')).toBe('access_denied');
     expect(location.searchParams.get('code')).toBeNull();
   });
 
   it('rejects an expired code', async () => {
-    await admin.createUser('alice');
-    await admin.grant('alice', 'b2b');
-    const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('alice'), username: 'alice' }));
+    await admin.createUser('alice@example.com');
+    await admin.grant('alice@example.com', 'b2b');
+    const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('alice@example.com'), username: 'alice@example.com' }));
     await db.query('UPDATE auth_codes SET expires_at = NOW(3) - INTERVAL 1 SECOND');
     expect(await app.get<AuthCodeStore>(AUTH_CODE_STORE).consume(location.searchParams.get('code')!)).toBeUndefined();
   });

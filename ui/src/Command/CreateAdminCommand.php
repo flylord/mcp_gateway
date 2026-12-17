@@ -15,7 +15,7 @@ final readonly class CreateAdminCommand {
     public function __construct(private UserService $users) {
     }
 
-    public function __invoke(SymfonyStyle $io, #[Argument('Username of the new admin')] string $username): int {
+    public function __invoke(SymfonyStyle $io, #[Argument('Email of the new admin')] string $username): int {
         $result = $this->users->create(trim($username), true);
         $credentials = $result['credentials'];
         if ($result['error'] !== null || $credentials === null) {

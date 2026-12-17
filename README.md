@@ -11,7 +11,7 @@ Gateway koji ChatGPT konektorima (OAuth) daje pristup tvojim MCP serverima i RES
    - `GATEWAY_ISSUER`: javni origin gatewaya (lokalno `http://localhost:3010`)
    - `GATEWAY_ENCRYPTION_KEY` i `GATEWAY_JWT_SIGNING_KEY`: svaki sa `openssl rand -base64 32`
 4. Migracije: `pnpm --filter @mcp-gateway/api migration:run`
-5. Prvi admin, iz root foldera: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <korisnik>` (posle koraka 7). Ispisuje privremenu lozinku, TOTP URI i QR kod za skeniranje.
+5. Prvi admin, iz root foldera: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>` (posle koraka 7). Ispisuje privremenu lozinku, TOTP URI i QR kod za skeniranje.
 6. Start: `scripts/app-manager.sh start`, provera na `GET /health`.
 7. Admin aplikacija: podešavanje u `ui/README.md`, pa `scripts/app-manager.sh start ui` (Docker `symfony` servis, PHP 8.4, Apache, http://localhost:11520).
 
@@ -35,7 +35,7 @@ U admin aplikaciji na `/users`: kreiranje, reset lozinke i TOTP, otključavanje,
 
 Isto preko CLI u `app/api`:
 
-- `pnpm user:create <korisnik>`: običan korisnik, bez admin prava; ispisuje privremenu lozinku i TOTP URI za aplikaciju za autentifikaciju.
+- `pnpm user:create <email> [--password <lozinka>]`: običan korisnik, bez admin prava. Bez `--password` lozinka se generiše. Lozinka je privremena i menja se pri prvom loginu. Ispisuje lozinku, TOTP URI i QR kod za aplikaciju za autentifikaciju.
 - `pnpm user:grant <korisnik> <upstream>`: bez ovoga korisnik ne vidi nijedan upstream.
 - Admin prava se daju i oduzimaju na strani Users u admin UI-ju.
 - Ostalo: `user:list`, `user:reset-password`, `user:reset-totp`, `user:disable`, `user:enable`, `user:unlock`, `user:revoke`, `tokens:revoke-all [korisnik]`.

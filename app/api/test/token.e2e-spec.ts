@@ -56,9 +56,9 @@ describeDb('POST /token', () => {
 
   beforeEach(async () => {
     await db.query('DELETE FROM users');
-    await admin.createUser('alice');
-    await admin.grant('alice', 'b2b');
-    aliceId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
+    await admin.createUser('alice@example.com');
+    await admin.grant('alice@example.com', 'b2b');
+    aliceId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
   });
 
   afterAll(async () => {
@@ -112,7 +112,7 @@ describeDb('POST /token', () => {
 
   it('refuses refresh after the grant is removed or the user is disabled', async () => {
     const token = (await exchange(await code())).body.refresh_token;
-    await admin.revoke('alice', 'b2b');
+    await admin.revoke('alice@example.com', 'b2b');
     expect((await refresh(token)).body.error).toBe('invalid_grant');
   });
 
@@ -120,7 +120,7 @@ describeDb('POST /token', () => {
     const response = await exchange(await code());
     const verifierService = app.get(AccessTokenVerifier);
     await verifierService.verify(response.body.access_token, resource);
-    await admin.revokeAllTokens('alice');
+    await admin.revokeAllTokens('alice@example.com');
     await expect(verifierService.verify(response.body.access_token, resource)).rejects.toThrow('revoked');
     expect((await refresh(response.body.refresh_token)).body.error).toBe('invalid_grant');
     const fresh = await exchange(await code());
@@ -129,7 +129,7 @@ describeDb('POST /token', () => {
 
   it('rejects access tokens of a disabled user', async () => {
     const response = await exchange(await code());
-    await admin.disable('alice');
+    await admin.disable('alice@example.com');
     await expect(app.get(AccessTokenVerifier).verify(response.body.access_token, resource)).rejects.toThrow(InvalidAccessToken);
   });
 });

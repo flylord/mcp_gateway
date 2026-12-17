@@ -26,13 +26,13 @@ final class CreateAdminCommandTest extends WebTestCase {
     }
 
     public function testCreatesAnAdminAndPrintsCredentials(): void {
-        $status = $this->tester->execute(['username' => 'boss']);
+        $status = $this->tester->execute(['username' => 'boss@example.com']);
         self::assertSame(0, $status);
         $output = $this->tester->getDisplay();
         $password = preg_match('/Temporary password: (\S{24})/', $output, $match) === 1 ? $match[1] : '';
         self::assertSame(24, strlen($password));
         self::assertStringContainsString('otpauth://totp/', $output);
-        $row = $this->db->user('boss');
+        $row = $this->db->user('boss@example.com');
         self::assertSame(1, (int) $row['is_admin']);
         self::assertSame(1, (int) $row['must_change_password']);
         self::assertTrue(password_verify($password, (string) $row['password_hash']));
@@ -40,10 +40,10 @@ final class CreateAdminCommandTest extends WebTestCase {
     }
 
     public function testRejectsABadOrTakenUsername(): void {
-        self::assertSame(1, $this->tester->execute(['username' => 'A']));
-        self::assertStringContainsString('username must be', $this->tester->getDisplay());
-        $this->tester->execute(['username' => 'boss']);
-        self::assertSame(1, $this->tester->execute(['username' => 'boss']));
+        self::assertSame(1, $this->tester->execute(['username' => 'not-an-email']));
+        self::assertStringContainsString('must be an email address', $this->tester->getDisplay());
+        $this->tester->execute(['username' => 'boss@example.com']);
+        self::assertSame(1, $this->tester->execute(['username' => 'boss@example.com']));
         self::assertStringContainsString('already exists', $this->tester->getDisplay());
     }
 }

@@ -1,22 +1,27 @@
 import type { UserAdmin } from './user-admin.js';
 
+import QRCode from 'qrcode';
+
 type Out = (line: string) => void;
 
 interface Command {
   args: string[];
   optional?: boolean;
-  usage?: string;
-  run(admin: UserAdmin, args: string[], out: Out): Promise<void>;
+  options?: string[];
+  run(admin: UserAdmin, args: string[], out: Out, options: Record<string, string>): Promise<void>;
 }
 
 export const COMMANDS: Record<string, Command> = {
   'user:create': {
-    args: ['username'],
-    async run(admin, [username], out) {
-      const { password, totpUri } = await admin.createUser(username!);
+    args: ['email'],
+    options: ['password'],
+    async run(admin, [email], out, options) {
+      const { username, password, totpUri } = await admin.createUser(email!, options['password']);
       out(`Created user ${username}`);
       out(`Temporary password: ${password}`);
       out(`TOTP URI: ${totpUri}`);
+      out('Scan with an authenticator app:');
+      out(await QRCode.toString(totpUri, { type: 'terminal', small: true }));
     },
   },
   'user:reset-password': {
@@ -88,15 +93,34 @@ export const COMMANDS: Record<string, Command> = {
 };
 
 export async function runCommand(admin: UserAdmin, argv: string[], out: Out): Promise<void> {
-  const [name, ...args] = argv;
+  const [name, ...rest] = argv;
   const command = name ? COMMANDS[name] : undefined;
   if (!command) {
     throw new Error(`Unknown command: ${name ?? '(none)'}. Available: ${Object.keys(COMMANDS).join(', ')}`);
   }
+  const args: string[] = [];
+  const options: Record<string, string> = {};
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i]!;
+    if (!arg.startsWith('--')) {
+      args.push(arg);
+      continue;
+    }
+    const option = arg.slice(2);
+    const value = rest[i + 1];
+    if (!command.options?.includes(option)) {
+      throw new Error(`Unknown option for ${name}: ${arg}`);
+    }
+    if (value === undefined) {
+      throw new Error(`Missing value for ${arg}`);
+    }
+    options[option] = value;
+    i++;
+  }
   const wrongCount = command.optional ? args.length > command.args.length : args.length !== command.args.length;
   if (wrongCount) {
-    const usage = command.args.map((a) => (command.optional ? `[${a}]` : `<${a}>`)).join(' ');
+    const usage = [...command.args.map((a) => (command.optional ? `[${a}]` : `<${a}>`)), ...(command.options ?? []).map((o) => `[--${o} <${o}>]`)].join(' ');
     throw new Error(`Usage: ${name}${usage ? ` ${usage}` : ''}`);
   }
-  await command.run(admin, args, out);
+  await command.run(admin, args, out, options);
 }

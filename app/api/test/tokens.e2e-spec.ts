@@ -85,7 +85,7 @@ describeDb('my tokens page', () => {
   });
 
   it('lists only granted per user upstreams, with two fields for basic', async () => {
-    const { tokens } = await signIn('alice');
+    const { tokens } = await signIn('alice@example.com');
     expect(tokens.headers['cache-control']).toBe('no-store');
     expect(tokens.headers['x-frame-options']).toBe('DENY');
     expect(tokens.text).toContain('b2b');
@@ -99,11 +99,11 @@ describeDb('my tokens page', () => {
   });
 
   it('saves, replaces and deletes a token, storing only ciphertext and never showing it', async () => {
-    const { agent, csrf } = await signIn('alice');
+    const { agent, csrf } = await signIn('alice@example.com');
     const saved = await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'secret-one' });
     expect(saved.status).toBe(303);
     expect(saved.headers.location).toBe('/tokens');
-    let rows = await stored('alice');
+    let rows = await stored('alice@example.com');
     expect(rows).toHaveLength(1);
     expect(rows[0].credential.includes(Buffer.from('secret-one'))).toBe(false);
     expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('secret-one');
@@ -114,23 +114,23 @@ describeDb('my tokens page', () => {
     expect(page.text).toContain('Saved');
 
     await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'secret-two' });
-    rows = await stored('alice');
+    rows = await stored('alice@example.com');
     expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('secret-two');
 
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'delete' })).status).toBe(303);
-    expect(await stored('alice')).toHaveLength(0);
+    expect(await stored('alice@example.com')).toHaveLength(0);
   });
 
   it('offers an API key field for an api_key upstream and saves the key', async () => {
-    const { agent, tokens, csrf } = await signIn('alice');
+    const { agent, tokens, csrf } = await signIn('alice@example.com');
     expect(tokens.text).toContain('API key<input name="token"');
     expect((await agent.post('/tokens/keyed').type('form').send({ csrf, action: 'save', token: 'key-one' })).status).toBe(303);
-    const rows = await stored('alice');
+    const rows = await stored('alice@example.com');
     expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('key-one');
   });
 
   it('checks a saved token with one initialize to the upstream', async () => {
-    const { agent, csrf } = await signIn('alice');
+    const { agent, csrf } = await signIn('alice@example.com');
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'check' })).status).toBe(400);
     await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'secret-one' });
     expect((await agent.get('/tokens')).text).toContain('value="check"');
@@ -147,41 +147,41 @@ describeDb('my tokens page', () => {
   });
 
   it('stores basic credentials as user:password and rejects a colon in the user', async () => {
-    const { agent, csrf } = await signIn('alice');
+    const { agent, csrf } = await signIn('alice@example.com');
     const bad = await agent.post('/tokens/djia').type('form').send({ csrf, action: 'save', basic_user: 'a:b', basic_password: 'pw' });
     expect(bad.status).toBe(400);
     const ok = await agent.post('/tokens/djia').type('form').send({ csrf, action: 'save', basic_user: 'wpuser', basic_password: 'app pass word' });
     expect(ok.status).toBe(303);
-    const rows = await stored('alice');
+    const rows = await stored('alice@example.com');
     expect(openCredential(config.env.encryptionKey, rows[0].user_id, rows[0].upstream_name, rows[0])).toBe('wpuser:app pass word');
   });
 
   it('rejects an empty token, a forged CSRF token, and upstreams not offered to the user', async () => {
-    const { agent, csrf } = await signIn('alice');
+    const { agent, csrf } = await signIn('alice@example.com');
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: '  ' })).status).toBe(400);
     expect((await agent.post('/tokens/b2b').type('form').send({ csrf: 'forged', action: 'save', token: 'x' })).status).toBe(403);
     expect((await agent.post('/tokens/ponude').type('form').send({ csrf, action: 'save', token: 'x' })).status).toBe(404);
     expect((await agent.post('/tokens/shared').type('form').send({ csrf, action: 'save', token: 'x' })).status).toBe(404);
     expect((await request(app.getHttpServer()).post('/tokens/b2b').type('form').send({ csrf, action: 'save', token: 'x' })).status).toBe(302);
-    expect(await stored('alice')).toHaveLength(0);
+    expect(await stored('alice@example.com')).toHaveLength(0);
   });
 
   it('ends the session on sign out and for a disabled user', async () => {
-    const { agent, csrf } = await signIn('alice');
+    const { agent, csrf } = await signIn('alice@example.com');
     expect((await agent.post('/tokens/logout').type('form').send({ csrf })).status).toBe(303);
     expect((await agent.get('/tokens')).status).toBe(302);
 
-    const bob = await signIn('bob');
-    await admin.disable('bob');
+    const bob = await signIn('bob@example.com');
+    await admin.disable('bob@example.com');
     expect((await bob.agent.get('/tokens')).status).toBe(302);
   });
 
   it('lands on the tokens page after a forced password change on a standalone login', async () => {
-    const carol = await createUser('carol', false);
+    const carol = await createUser('carol@example.com', false);
     const agent = request.agent(app.getHttpServer());
     const page = await agent.get('/login');
     const csrf = field(page.text, 'csrf');
-    const first = await agent.post('/login').type('form').send({ request: '', csrf, username: 'carol', password: carol.password, totp: carol.totp() });
+    const first = await agent.post('/login').type('form').send({ request: '', csrf, username: 'carol@example.com', password: carol.password, totp: carol.totp() });
     expect(first.status).toBe(200);
     const done = await agent
       .post('/login/password')

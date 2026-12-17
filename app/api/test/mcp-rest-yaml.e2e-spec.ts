@@ -56,9 +56,9 @@ describeDb('hand written YAML tools with an API key', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
-    await admin.createUser('alice');
-    await admin.grant('alice', 'notes');
-    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice'"))[0].id;
+    await admin.createUser('alice@example.com');
+    await admin.grant('alice@example.com', 'notes');
+    const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
     await db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, 'notes', sealCredential(config.env.encryptionKey, userId, 'notes', 'alice-key')]);
     token = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/notes`, scope: undefined });
   });
