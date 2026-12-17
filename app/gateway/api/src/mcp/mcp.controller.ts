@@ -34,6 +34,7 @@ export class McpController {
     const startedAt = new Date();
     const userId = req.mcpClaims!.userId;
     const log = (status: string): void => {
+      if (status !== 'ok') res.locals.connectionResult = status;
       void this.audit.record({ userId, upstream: name, startedAt, durationMs: Date.now() - startedAt.getTime(), status }, calls);
     };
     const decision = this.rateLimiter.take(userId, calls.length);

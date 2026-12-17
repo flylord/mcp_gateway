@@ -23,6 +23,7 @@ export class McpAuthGuard implements CanActivate {
       case 'not_found':
         throw new NotFoundException();
       case 'unauthorized':
+        http.getResponse<Response>().locals.connectionResult = result.error;
         http.getResponse<Response>().setHeader('WWW-Authenticate', result.challenge);
         throw new UnauthorizedException({ error: result.error });
       case 'forbidden':

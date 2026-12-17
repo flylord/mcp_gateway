@@ -97,6 +97,7 @@ export class LoginController {
   }
 
   private async finish(res: Response, requestId: string, user: { id: number; username: string }): Promise<void> {
+    res.locals.connectionUser = user.id;
     if (requestId === '') {
       this.protect(res);
       res.setHeader('Set-Cookie', sessionCookie(this.sessions.create(user), this.config.env.issuer.startsWith('https:')));
@@ -112,6 +113,7 @@ export class LoginController {
       return;
     }
     this.protect(res);
+    res.locals.connectionResult = new URL(location).searchParams.get('error') === 'access_denied' ? 'access_denied' : 'code_issued';
     res.redirect(302, location);
   }
 
