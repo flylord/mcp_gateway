@@ -4,31 +4,31 @@
 <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-3xl font-bold tracking-tight">MCP servers</h1>
-        <p class="mt-1 text-slate-500">Each server gets its own ChatGPT connector URL.</p>
+        <p class="mt-1 text-muted">Each server gets its own ChatGPT connector URL.</p>
     </div>
     <a href="/upstreams/new" class="btn-primary">Add MCP server</a>
 </div>
 {% if upstreams is empty %}
-    <div class="card p-10 text-center text-slate-500">No MCP servers yet. Add one, then paste its connector URL into ChatGPT.</div>
+    <div class="card p-10 text-center text-muted">No MCP servers yet. Add one, then paste its connector URL into ChatGPT.</div>
 {% else %}
 <div class="card overflow-x-auto">
-    <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50">
-            <tr><th class="th">Name</th><th class="th">Type</th><th class="th">Auth</th><th class="th">ChatGPT connector URL</th><th class="th text-right">Actions</th></tr>
+    <table class="data-table">
+        <thead>
+            <tr><th>Name</th><th>Type</th><th>Auth</th><th>ChatGPT connector URL</th><th class="text-right">Actions</th></tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody>
         {% for upstream in upstreams %}
-            <tr class="hover:bg-slate-50">
-                <td class="td font-medium">{{ upstream.name }}</td>
-                <td class="td"><span class="badge-slate uppercase">{{ upstream.type }}</span></td>
-                <td class="td text-slate-600">{{ upstream.auth_type }}, {{ upstream.auth_mode == 'shared' ? 'shared' : 'per user' }}</td>
-                <td class="td">
+            <tr>
+                <td class="font-medium">{{ upstream.name }}</td>
+                <td><span class="badge-gray uppercase">{{ upstream.type }}</span></td>
+                <td class="text-muted">{{ upstream.auth_type }}, {{ upstream.auth_mode == 'shared' ? 'shared' : 'per user' }}</td>
+                <td>
                     <div class="flex items-center gap-3">
-                        <code class="rounded-md bg-slate-100 px-2 py-1 text-sm text-slate-700">{{ upstream.chatgpt_url }}</code>
-                        <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="link text-sm">Copy</button>
+                        <code class="code-chip">{{ upstream.chatgpt_url }}</code>
+                        <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="btn-secondary btn-sm">Copy</button>
                     </div>
                 </td>
-                <td class="td text-right"><a class="link text-sm" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
+                <td class="text-right"><a class="btn-secondary btn-sm" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
             </tr>
         {% endfor %}
         </tbody>

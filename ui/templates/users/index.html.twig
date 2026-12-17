@@ -3,7 +3,7 @@
 {% macro action(id, path, label, danger = false, confirm = null) %}
     <form method="post" action="/users/{{ id }}/{{ path }}" class="inline" {% if confirm %}onsubmit="return confirm('{{ confirm|e('js') }}')"{% endif %}>
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_action') }}">
-        <button type="submit" class="{{ danger ? 'link-danger' : 'link' }} text-sm">{{ label }}</button>
+        <button type="submit" class="{{ danger ? 'btn-danger' : 'btn-secondary' }} btn-sm">{{ label }}</button>
     </form>
 {% endmacro %}
 {% import _self as u %}
@@ -11,7 +11,7 @@
 <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-3xl font-bold tracking-tight">Users</h1>
-        <p class="mt-1 text-slate-500">People who can sign in to the gateway from ChatGPT.</p>
+        <p class="mt-1 text-muted">People who can sign in to the gateway from ChatGPT.</p>
     </div>
     <form method="post" action="/users" class="flex w-full gap-3 sm:w-auto">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_create') }}">
@@ -20,34 +20,34 @@
     </form>
 </div>
 <div class="card overflow-x-auto">
-    <table class="w-full">
-        <thead class="border-b border-slate-200 bg-slate-50">
-            <tr><th class="th">User</th><th class="th">Status</th><th class="th">MCP servers</th><th class="th text-right">Actions</th></tr>
+    <table class="data-table">
+        <thead>
+            <tr><th>User</th><th>Status</th><th>MCP servers</th><th class="text-right">Actions</th></tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody>
         {% for user in users %}
             {% set self = user.id == me %}
-            <tr class="hover:bg-slate-50">
-                <td class="td">
+            <tr>
+                <td>
                     <div class="flex items-center gap-2">
-                        <span class="font-medium">{{ user.username }}</span>
-                        {% if user.is_admin %}<span class="badge-indigo">admin</span>{% endif %}
+                        <span class="font-medium whitespace-nowrap">{{ user.username }}</span>
+                        {% if user.is_admin %}<span class="badge-blue">admin</span>{% endif %}
                     </div>
                 </td>
-                <td class="td">
+                <td>
                     <div class="flex flex-wrap items-center gap-2">
                         {% if user.disabled %}<span class="badge-red">Disabled</span>
                         {% elseif user.locked %}<span class="badge-amber">Locked</span>
                         {% else %}<span class="badge-green">Active</span>{% endif %}
-                        {% if user.must_change_password %}<span class="badge-slate">Must change password</span>{% endif %}
+                        {% if user.must_change_password %}<span class="badge-gray">Must change password</span>{% endif %}
                     </div>
                 </td>
-                <td class="td">
-                    <span class="{{ user.upstreams ? 'text-slate-900' : 'text-slate-400' }}">{{ user.upstreams ?: 'None' }}</span>
-                    <a class="link ml-3 text-sm" href="/users/{{ user.id }}/access">Edit</a>
+                <td class="whitespace-nowrap">
+                    <span class="{{ user.upstreams ? '' : 'text-muted' }}">{{ user.upstreams ?: 'None' }}</span>
+                    <a class="btn-secondary btn-sm ml-3" href="/users/{{ user.id }}/access">Edit access</a>
                 </td>
-                <td class="td">
-                    <div class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
+                <td>
+                    <div class="flex items-center gap-1.5">
                         {{ u.action(user.id, 'reset-password', 'Reset password', false, 'Reset the password of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
                         {{ u.action(user.id, 'reset-totp', 'Reset TOTP', false, 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
                         {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock') }}{% endif %}

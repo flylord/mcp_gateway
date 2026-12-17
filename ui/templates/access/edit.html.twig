@@ -6,11 +6,11 @@
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('access') }}">
     {% for upstream in upstreams %}
         <label class="flex items-center gap-3 pt-2">
-            <input type="checkbox" class="h-4 w-4 accent-indigo-600" name="upstreams[{{ upstream.name }}]" value="1" {{ upstream.granted ? 'checked' }}>
+            <input type="checkbox" class="h-4 w-4 accent-[#0a5fc8]" name="upstreams[{{ upstream.name }}]" value="1" {{ upstream.granted ? 'checked' }}>
             {{ upstream.name }}
         </label>
     {% else %}
-        <p class="text-sm text-slate-600">No MCP servers yet. <a class="link" href="/upstreams/new">Add one</a>.</p>
+        <p class="text-sm text-muted">No MCP servers yet. <a class="font-semibold text-accent underline" href="/upstreams/new">Add one</a>.</p>
     {% endfor %}
     <p class="hint">Removing a server deletes the user's own token for it and signs them out of ChatGPT.</p>
     <div class="flex items-center gap-3">

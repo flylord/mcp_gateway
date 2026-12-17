@@ -18,8 +18,9 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `ui/config/packages/security.yaml`: `/login` and `/` public, everything else needs `ROLE_ADMIN`.
 
 ## Layout
-- `base.html.twig`: dark top navigation (MCP servers, Users) with the active section highlighted, the signed in user and Sign out; on narrow screens it folds into a Menu. Content is centred, at most 1280 px wide.
-- Look: neutral slate palette with indigo accents. Shared classes are Tailwind `@utility` rules in `assets/app.css` (`card`, `btn-primary`, `btn-secondary`, `btn-danger`, `link`, `link-danger`, `input`, `label`, `hint`, `error`, `badge-*`, `th`, `td`). Content is centred at `max-w-7xl`; row actions are text links (Disable red); status and role are pill badges.
+- `base.html.twig`: dark graphite top bar (MCP servers, Users) with the active section highlighted, the signed in user and Sign out; on narrow screens it folds into a Menu. Content is centred, at most 1600 px wide.
+- Look: muted light theme, no pure white, so long sessions do not glare. Tokens in the `@theme` block of `assets/app.css` (`page` #d9d9de, `surface` #e8e8ed, `stripe`, `head`, `line`, `ink` #1d1d1f, `accent` #0a5fc8). Shared classes are `@utility` rules there: `card`, `btn-primary`, `btn-secondary`, `btn-danger`, `btn-sm`, `input`, `label`, `hint`, `error`, `badge-*`, `data-table`, `code-chip`.
+- Every button darkens with a 15% black overlay on hover and 25% when pressed, and shows a 3 px accent focus ring. `data-table` has a sticky darker header, odd rows in `stripe`, even rows in `surface`, and a blue tinted row hover. Row actions are small buttons (Disable red).
 
 ## Routes
 - `GET|POST /login`: username, password and TOTP. Password fields here and on `/password` use `templates/security/_password_input.html.twig`, with an eye button that shows or hides the value (script in `base.html.twig`). Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.

@@ -8,14 +8,14 @@
 {% block body %}
 <h1 class="mb-6 text-3xl font-bold tracking-tight">{{ current ? 'Edit ' ~ current.name : 'Add MCP server' }}</h1>
 {% if chatgpt_url %}
-<p class="mb-6 text-sm">ChatGPT connector URL: <code class="rounded bg-white px-1">{{ chatgpt_url }}</code>
-    <button type="button" data-copy="{{ chatgpt_url }}" class="link ml-3 text-sm">Copy</button></p>
+<p class="mb-6 text-sm">ChatGPT connector URL: <code class="code-chip">{{ chatgpt_url }}</code>
+    <button type="button" data-copy="{{ chatgpt_url }}" class="btn-secondary btn-sm ml-3">Copy</button></p>
 {% endif %}
 {{ f.error(errors, 'form') }}
 <form method="post" class="max-w-3xl space-y-5 card p-8" data-upstream-form>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('upstream') }}">
     <label class="label">Name
-        <input name="name" value="{{ current ? current.name : values.name|default('') }}" {{ current ? 'readonly' }} required class="{{ input }} {{ current ? 'bg-white' }}">
+        <input name="name" value="{{ current ? current.name : values.name|default('') }}" {{ current ? 'readonly' }} required class="{{ input }} {{ current ? 'opacity-70' }}">
         {% if not current %}<span class="hint">Lowercase, used in the URL. Cannot be changed later.</span>{% endif %}
         {{ f.error(errors, 'name') }}
     </label>
