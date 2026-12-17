@@ -32,7 +32,6 @@ SYNC_FILES = [
     ("packages/shared/package.json", "packages/shared/"),
 ]
 PROTECTED = [".env"]
-SHARED_ENV = ".env.prod"
 DEFAULT_REMOTE_PHP = "/usr/bin/php8.4"
 UI_EXCLUDES = [".env*", "var/", "vendor/", "/composer.phar",
                "tests/", ".phpunit.cache/", ".deptrac.cache", "bin/tailwind", "bin/interop-fixture.php"]
@@ -71,17 +70,12 @@ def load_env(env_file):
 
 
 def gateway_post_deploy_command(gateway_path):
-    api = shlex.quote(f"{gateway_path}/api")
     root = shlex.quote(gateway_path)
-    env_file = shlex.quote(f"{gateway_path}/{SHARED_ENV}")
     return (
         "set -e; "
         "[ -s ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh; "
         f"cd {root} && "
         "pnpm install --prod --frozen-lockfile && "
-        f"cd {api} && "
-        f"NODE_ENV=production node --env-file={env_file} dist/database/run-migrations.js && "
-        f"cd {root} && "
         "pm2 startOrReload ecosystem.config.cjs --update-env && "
         "pm2 save"
     )
@@ -95,7 +89,8 @@ def ui_post_deploy_command(ui_path, php):
         f"cd {ui} && "
         f"if [ ! -f composer.phar ]; then curl -sS https://getcomposer.org/installer | {php}; fi && "
         f"APP_ENV=prod {php} composer.phar install --no-dev --optimize-autoloader --no-interaction && "
-        f"APP_ENV=prod {php} bin/console cache:clear"
+        f"APP_ENV=prod {php} bin/console cache:clear && "
+        f"APP_ENV=prod {php} bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration"
     )
 
 
