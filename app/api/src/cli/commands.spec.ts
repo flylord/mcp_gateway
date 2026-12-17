@@ -26,30 +26,26 @@ function fakeAdmin() {
   };
 }
 
-async function run(args: string[]) {
+async function run(args: string[], answers: string[] = []) {
   const admin = fakeAdmin();
   const lines: string[] = [];
-  await runCommand(admin as unknown as UserAdmin, args, (line) => lines.push(line));
+  const askSecret = async (): Promise<string> => answers.shift() ?? '';
+  await runCommand(admin as unknown as UserAdmin, args, { out: (line) => lines.push(line), askSecret });
   return { admin, out: lines.join('\n') };
 }
 
 describe('runCommand', () => {
-  it('creates a user and prints password, TOTP URI and QR code', async () => {
-    const { admin, out } = await run(['user:create', 'alice@example.com']);
-    expect(admin.createUser.calls).toContainEqual(['alice@example.com', undefined]);
-    expect(out).toContain('pw');
+  it('asks for the password twice and prints the TOTP URI and QR code, never the password', async () => {
+    const secret = 'a long secret pass';
+    const { admin, out } = await run(['user:create', 'alice@example.com'], [secret, secret]);
+    expect(admin.createUser.calls).toContainEqual(['alice@example.com', secret]);
+    expect(out).not.toContain(secret);
     expect(out).toContain('otpauth://x');
     expect(out).toContain('▀');
   });
 
-  it('passes a chosen password to user:create', async () => {
-    const { admin } = await run(['user:create', '--password', 'admin123', 'alice@example.com']);
-    expect(admin.createUser.calls).toContainEqual(['alice@example.com', 'admin123']);
-  });
-
-  it('rejects an unknown option or a missing option value', async () => {
-    await expect(run(['user:create', 'alice@example.com', '--admin', 'x'])).rejects.toThrow('Unknown option');
-    await expect(run(['user:create', 'alice@example.com', '--password'])).rejects.toThrow('Missing value');
+  it('stops when the repeated password differs', async () => {
+    await expect(run(['user:create', 'alice@example.com'], ['a long secret pass', 'another one here'])).rejects.toThrow('do not match');
   });
 
   it('dispatches grant and revoke with upstream', async () => {
@@ -74,13 +70,13 @@ describe('runCommand', () => {
   });
 
   it('rejects missing arguments and unknown commands', async () => {
-    await expect(run(['user:create'])).rejects.toThrow('Usage: user:create <email> [--password <password>]');
+    await expect(run(['user:create'])).rejects.toThrow('Usage: user:create <email>');
     await expect(run(['user:grant', 'alice'])).rejects.toThrow('Usage: user:grant <username> <upstream>');
     await expect(run(['nope'])).rejects.toThrow('Unknown command: nope');
   });
 
   it('has no admin commands; admins are created in the admin app', async () => {
-    await expect(run(['user:create', 'alice@example.com', '--admin'])).rejects.toThrow('Unknown option for user:create: --admin');
+    await expect(run(['user:create', 'alice@example.com', '--admin'])).rejects.toThrow('Usage: user:create <email>');
     await expect(run(['user:set-admin', 'alice', '1'])).rejects.toThrow('Unknown command: user:set-admin');
   });
 

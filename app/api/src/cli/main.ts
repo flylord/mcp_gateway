@@ -1,5 +1,6 @@
 import { loadConfig } from '../config/load-config.js';
 import { createDataSource } from '../database/data-source.js';
+import { askSecret } from './ask-secret.js';
 import { runCommand } from './commands.js';
 import { UserAdmin } from './user-admin.js';
 
@@ -12,7 +13,7 @@ try {
       encryptionKey: config.env.encryptionKey,
       issuer: config.env.issuer,
     });
-    await runCommand(admin, process.argv.slice(2), (line) => console.log(line));
+    await runCommand(admin, process.argv.slice(2), { out: (line) => console.log(line), askSecret });
   } finally {
     await db.destroy();
   }

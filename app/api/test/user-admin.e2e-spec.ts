@@ -57,13 +57,18 @@ describeDb('UserAdmin on MariaDB', () => {
     await expect(admin.createUser('alice@example.com')).rejects.toThrow('already exists');
   });
 
-  it('stores a chosen password, lowercases the email and still requires a password change', async () => {
-    const created = await admin.createUser(' Alice@Example.com ', 'admin123');
-    expect(created).toMatchObject({ username: 'alice@example.com', password: 'admin123' });
+  it('stores a chosen password as permanent and lowercases the email', async () => {
+    const created = await admin.createUser(' Alice@Example.com ', 'a long secret pass');
+    expect(created.username).toBe('alice@example.com');
     const row = await user('alice@example.com');
-    expect(await verifyPassword(row.password_hash, 'admin123')).toBe(true);
-    expect(Number(row.must_change_password)).toBe(1);
-    await expect(admin.createUser('bob@example.com', '')).rejects.toThrow('must not be empty');
+    expect(await verifyPassword(row.password_hash, 'a long secret pass')).toBe(true);
+    expect(Number(row.must_change_password)).toBe(0);
+    await expect(admin.createUser('bob@example.com', 'admin123')).rejects.toThrow('at least 12 characters');
+  });
+
+  it('marks a generated password as temporary', async () => {
+    await admin.createUser('alice@example.com');
+    expect(Number((await user('alice@example.com')).must_change_password)).toBe(1);
   });
 
   it('rejects invalid usernames and unknown users', async () => {

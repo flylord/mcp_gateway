@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { generatePassword, hashPassword } from '../auth/password.js';
 import { generateTotpSecret, totpUri } from '../auth/totp.js';
+import { MIN_PASSWORD_LENGTH } from '../auth/login-service.js';
 import { seal } from '../crypto/secret-box.js';
 
 export interface UserAdminOptions {
@@ -28,13 +29,14 @@ export class UserAdmin {
     private readonly options: UserAdminOptions,
   ) {}
 
+  /** Without a chosen password a temporary one is generated; a chosen password is permanent. */
   async createUser(email: string, chosenPassword?: string): Promise<{ username: string; password: string; totpUri: string }> {
     const username = email.trim().toLowerCase();
     if (!EMAIL.test(username) || username.length > MAX_USERNAME) {
       throw new Error(`Invalid username: ${email} (an email address, at most ${MAX_USERNAME} characters)`);
     }
-    if (chosenPassword !== undefined && chosenPassword.length === 0) {
-      throw new Error('The password must not be empty');
+    if (chosenPassword !== undefined && chosenPassword.length < MIN_PASSWORD_LENGTH) {
+      throw new Error(`The password must have at least ${MIN_PASSWORD_LENGTH} characters`);
     }
     const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
     if (existing.length > 0) {
@@ -42,9 +44,10 @@ export class UserAdmin {
     }
     const password = chosenPassword ?? generatePassword();
     const secret = generateTotpSecret();
-    await this.db.query('INSERT INTO users (username, password_hash, totp_secret) VALUES (?, ?, ?)', [
+    await this.db.query('INSERT INTO users (username, password_hash, must_change_password, totp_secret) VALUES (?, ?, ?, ?)', [
       username,
       await hashPassword(password),
+      chosenPassword === undefined ? 1 : 0,
       seal(this.options.encryptionKey, secret),
     ]);
     return { username, password, totpUri: totpUri(secret, username, this.options.issuer) };
