@@ -94,6 +94,12 @@ describeDb('POST /token', () => {
     expect(again.body.error).toBe('invalid_grant');
   });
 
+  it('rejects client authentication with invalid_client', async () => {
+    const res = await exchange(await code(), { client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: 'x.y.z' });
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('invalid_client');
+  });
+
   it('rejects unknown grant types and missing parameters', async () => {
     expect((await post({ grant_type: 'password' })).body.error).toBe('unsupported_grant_type');
     expect((await post({ grant_type: 'authorization_code' })).body.error).toBe('invalid_request');

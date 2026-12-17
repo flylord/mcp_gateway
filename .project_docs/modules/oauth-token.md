@@ -11,6 +11,9 @@
 - `app/gateway/api/src/oauth/access-tokens.ts`: `AccessTokenIssuer`, `AccessTokenVerifier`, `InvalidAccessToken`, `ACCESS_TOKEN_TTL_SECONDS` (3600)
 - `app/gateway/api/src/oauth/refresh-tokens.ts`: `DbRefreshTokenStore` (`issue`, `rotate`, `revokeFamily`)
 
+## Client authentication
+Public clients only. A request carrying `client_assertion`, `client_assertion_type` or `client_secret` gets 401 `invalid_client` (CIMD draft-03, Section 5.1). ChatGPT sends none of them because discovery advertises only `none`.
+
 ## authorization_code
 Requires `code`, `code_verifier` (43 to 128 unreserved characters), `client_id`, `redirect_uri`. The code is consumed first (single use), then PKCE S256, client and redirect URI must match the code; optional `resource` must equal the code's. The user must be active and still granted the upstream. Errors: 400 `invalid_request`, `invalid_grant`, `unsupported_grant_type`; repeated parameters give `invalid_request`.
 

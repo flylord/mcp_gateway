@@ -14,11 +14,11 @@ export interface TokenSuccess {
 }
 
 export interface TokenErrorBody {
-  error: 'invalid_request' | 'invalid_grant' | 'unsupported_grant_type';
+  error: 'invalid_request' | 'invalid_client' | 'invalid_grant' | 'unsupported_grant_type';
   error_description: string;
 }
 
-export type TokenResult = { kind: 'ok'; body: TokenSuccess } | { kind: 'error'; status: 400; body: TokenErrorBody };
+export type TokenResult = { kind: 'ok'; body: TokenSuccess } | { kind: 'error'; status: 400 | 401; body: TokenErrorBody };
 
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
@@ -51,6 +51,9 @@ export class TokenService {
   async exchange(form: Record<string, unknown>): Promise<TokenResult> {
     for (const [name, value] of Object.entries(form)) {
       if (Array.isArray(value)) return fail('invalid_request', `Repeated parameter: ${name}`);
+    }
+    if (form.client_assertion !== undefined || form.client_assertion_type !== undefined || form.client_secret !== undefined) {
+      return { kind: 'error', status: 401, body: { error: 'invalid_client', error_description: 'Only public clients are supported; send no client authentication' } };
     }
     switch (param(form, 'grant_type')) {
       case 'authorization_code':
