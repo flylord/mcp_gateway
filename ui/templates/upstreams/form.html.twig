@@ -1,37 +1,37 @@
 {% extends 'base.html.twig' %}
 {% macro error(errors, field) %}
-    {% if errors[field] is defined %}<span class="mt-1 block text-sm font-normal text-red-700">{{ errors[field] }}</span>{% endif %}
+    {% if errors[field] is defined %}<span class="error">{{ errors[field] }}</span>{% endif %}
 {% endmacro %}
 {% import _self as f %}
-{% set input = 'mt-1 w-full rounded font-normal border border-gray-300 bg-white px-3 py-2' %}
+{% set input = 'input mt-1.5' %}
 {% block title %}{{ current ? 'Edit ' ~ current.name : 'Add MCP server' }}{% endblock %}
 {% block body %}
-<h1 class="mb-6 text-2xl font-semibold">{{ current ? 'Edit ' ~ current.name : 'Add MCP server' }}</h1>
+<h1 class="mb-6 text-3xl font-bold tracking-tight">{{ current ? 'Edit ' ~ current.name : 'Add MCP server' }}</h1>
 {% if chatgpt_url %}
 <p class="mb-6 text-sm">ChatGPT connector URL: <code class="rounded bg-white px-1">{{ chatgpt_url }}</code>
-    <button type="button" data-copy="{{ chatgpt_url }}" class="ml-2 rounded bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700">Copy</button></p>
+    <button type="button" data-copy="{{ chatgpt_url }}" class="link ml-3 text-sm">Copy</button></p>
 {% endif %}
 {{ f.error(errors, 'form') }}
-<form method="post" class="max-w-2xl space-y-4 rounded-lg bg-panel p-6 shadow" data-upstream-form>
+<form method="post" class="max-w-3xl space-y-5 card p-8" data-upstream-form>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('upstream') }}">
-    <label class="block font-medium">Name
+    <label class="label">Name
         <input name="name" value="{{ current ? current.name : values.name|default('') }}" {{ current ? 'readonly' }} required class="{{ input }} {{ current ? 'bg-white' }}">
-        {% if not current %}<span class="mt-1 block text-sm font-normal text-gray-600">Lowercase, used in the URL. Cannot be changed later.</span>{% endif %}
+        {% if not current %}<span class="hint">Lowercase, used in the URL. Cannot be changed later.</span>{% endif %}
         {{ f.error(errors, 'name') }}
     </label>
-    <label class="block font-medium">Type
+    <label class="label">Type
         <select name="type" class="{{ input }}" data-type>
             <option value="mcp" {{ values.type|default('mcp') == 'mcp' ? 'selected' }}>MCP server (Streamable HTTP)</option>
             <option value="rest" {{ values.type|default('') == 'rest' ? 'selected' }}>REST API exposed as tools</option>
         </select>
         {{ f.error(errors, 'type') }}
     </label>
-    <label class="block font-medium">URL
+    <label class="label">URL
         <input name="url" type="url" value="{{ values.url|default('') }}" required class="{{ input }}" placeholder="https://example.com/mcp">
         {{ f.error(errors, 'url') }}
     </label>
     <div class="grid gap-4 sm:grid-cols-2">
-        <label class="block font-medium">Auth
+        <label class="label">Auth
             <select name="auth_type" class="{{ input }}" data-auth-type>
                 {% for value, label in {bearer: 'Bearer token', basic: 'HTTP Basic', api_key: 'API key header'} %}
                 <option value="{{ value }}" {{ values.auth_type|default('bearer') == value ? 'selected' }}>{{ label }}</option>
@@ -39,7 +39,7 @@
             </select>
             {{ f.error(errors, 'auth_type') }}
         </label>
-        <label class="block font-medium">Credential
+        <label class="label">Credential
             <select name="auth_mode" class="{{ input }}" data-auth-mode>
                 <option value="shared" {{ values.auth_mode|default('shared') == 'shared' ? 'selected' }}>Shared, entered here</option>
                 <option value="per_user" {{ values.auth_mode|default('') == 'per_user' ? 'selected' }}>Per user, each user enters their own</option>
@@ -47,40 +47,40 @@
             {{ f.error(errors, 'auth_mode') }}
         </label>
     </div>
-    <label class="block font-medium" data-show="api_key">Header name
+    <label class="label" data-show="api_key">Header name
         <input name="auth_header" value="{{ values.auth_header|default('') }}" class="{{ input }}" placeholder="X-Api-Key">
         {{ f.error(errors, 'auth_header') }}
     </label>
-    <div data-show="shared" class="space-y-4">
+    <div data-show="shared" class="space-y-5">
         {% set keep = current and current.secret %}
-        <label class="block font-medium" data-show="token">Token
+        <label class="label" data-show="token">Token
             <input name="secret" type="password" autocomplete="off" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep the stored token' }}">
             {{ f.error(errors, 'secret') }}
         </label>
         <div class="grid gap-4 sm:grid-cols-2" data-show="basic">
-            <label class="block font-medium">User name
+            <label class="label">User name
                 <input name="basic_user" autocomplete="off" class="{{ input }}">
                 {{ f.error(errors, 'basic_user') }}
             </label>
-            <label class="block font-medium">Password
+            <label class="label">Password
                 <input name="basic_password" type="password" autocomplete="off" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep' }}">
                 {{ f.error(errors, 'basic_password') }}
             </label>
         </div>
     </div>
-    <label class="block font-medium" data-show="rest">REST config (YAML or JSON)
+    <label class="label" data-show="rest">REST config (YAML or JSON)
         <textarea name="rest_config" rows="10" class="{{ input }} font-mono text-sm" placeholder="openapi:&#10;  spec: https://api.example.com/openapi.json&#10;  operations: [listOrders, getOrder]">{{ values.rest_config|default('') }}</textarea>
         {{ f.error(errors, 'rest_config') }}
     </label>
-    <div class="flex items-center gap-3">
-        <button type="submit" class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">Save</button>
-        <a href="/upstreams" class="rounded bg-gray-600 px-4 py-2 text-white hover:bg-gray-700">Cancel</a>
+    <div class="flex items-center gap-3 pt-2">
+        <button type="submit" class="btn-primary">Save</button>
+        <a href="/upstreams" class="btn-secondary">Cancel</a>
     </div>
 </form>
 {% if current %}
-<form method="post" action="/upstreams/{{ current.name }}/delete" class="mt-6 max-w-2xl" onsubmit="return confirm('Delete {{ current.name }}? Every user loses access and is signed out.')">
+<form method="post" action="/upstreams/{{ current.name }}/delete" class="mt-6 max-w-3xl" onsubmit="return confirm('Delete {{ current.name }}? Every user loses access and is signed out.')">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('upstream_delete') }}">
-    <button type="submit" class="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700">Delete</button>
+    <button type="submit" class="btn-danger">Delete</button>
 </form>
 {% endif %}
 <script>

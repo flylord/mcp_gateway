@@ -3,49 +3,64 @@
 {% macro action(id, path, label, danger = false, confirm = null) %}
     <form method="post" action="/users/{{ id }}/{{ path }}" class="inline" {% if confirm %}onsubmit="return confirm('{{ confirm|e('js') }}')"{% endif %}>
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_action') }}">
-        <button type="submit" class="rounded px-3 py-1.5 text-sm font-medium text-white {{ danger ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-600 hover:bg-gray-700' }}">{{ label }}</button>
+        <button type="submit" class="{{ danger ? 'link-danger' : 'link' }} text-sm">{{ label }}</button>
     </form>
 {% endmacro %}
 {% import _self as u %}
 {% block body %}
-<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-2xl font-semibold">Users</h1>
-    <form method="post" action="/users" class="flex flex-col gap-2 sm:flex-row sm:items-center">
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight">Users</h1>
+        <p class="mt-1 text-slate-500">People who can sign in to the gateway from ChatGPT.</p>
+    </div>
+    <form method="post" action="/users" class="flex w-full gap-3 sm:w-auto">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('user_create') }}">
-        <input name="username" required type="email" placeholder="new user email" aria-label="New user email" class="w-72 rounded border border-gray-300 bg-white px-3 py-2">
-        <button type="submit" class="rounded bg-blue-600 px-4 py-3 text-white hover:bg-blue-700">Create user</button>
+        <input name="username" required type="email" autocomplete="off" placeholder="new.user@example.com" aria-label="New user email" class="input sm:w-80">
+        <button type="submit" class="btn-primary shrink-0">Create user</button>
     </form>
 </div>
-<div class="overflow-x-auto rounded-lg bg-panel shadow">
-    <table class="w-full text-left">
-        <thead class="bg-gray-50 text-gray-600">
-            <tr><th class="px-4 py-3 font-medium">Username</th><th class="px-4 py-3 font-medium">Status</th><th class="px-4 py-3 font-medium">MCP servers</th><th class="px-4 py-3 font-medium">Actions</th></tr>
+<div class="card overflow-x-auto">
+    <table class="w-full">
+        <thead class="border-b border-slate-200 bg-slate-50">
+            <tr><th class="th">User</th><th class="th">Status</th><th class="th">MCP servers</th><th class="th text-right">Actions</th></tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody class="divide-y divide-slate-100">
         {% for user in users %}
             {% set self = user.id == me %}
-            <tr class="align-top hover:bg-gray-50">
-                <td class="px-4 py-3 font-medium">{{ user.username }}{% if user.is_admin %} <span class="ml-2 rounded bg-blue-200 px-2 py-0.5 text-sm font-medium text-blue-900">admin</span>{% endif %}</td>
-                <td class="px-4 py-3">
-                    {% if user.disabled %}<span class="rounded bg-red-200 px-2 py-0.5 text-sm font-medium text-red-900">disabled</span>
-                    {% elseif user.locked %}<span class="rounded bg-amber-200 px-2 py-0.5 text-sm font-medium text-amber-900">locked</span>
-                    {% else %}<span class="rounded bg-green-200 px-2 py-0.5 text-sm font-medium text-green-900">active</span>{% endif %}
-                    {% if user.must_change_password %}<span class="mt-1 block text-sm text-gray-600">must change password</span>{% endif %}
+            <tr class="hover:bg-slate-50">
+                <td class="td">
+                    <div class="flex items-center gap-2">
+                        <span class="font-medium">{{ user.username }}</span>
+                        {% if user.is_admin %}<span class="badge-indigo">admin</span>{% endif %}
+                    </div>
                 </td>
-                <td class="px-4 py-3"><span class="{{ user.upstreams ? '' : 'text-gray-500' }}">{{ user.upstreams ?: 'none' }}</span> <a class="ml-2 text-blue-700 hover:underline" href="/users/{{ user.id }}/access">Edit access</a></td>
-                <td class="px-4 py-3"><div class="flex flex-wrap gap-2">
-                    {{ u.action(user.id, 'reset-password', 'Reset password', false, 'Reset the password of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
-                    {{ u.action(user.id, 'reset-totp', 'Reset TOTP', false, 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
-                    {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock') }}{% endif %}
-                    {% if not self %}
-                        {% if user.disabled %}
-                            {{ u.action(user.id, 'enable', 'Enable') }}
-                        {% else %}
-                            {{ u.action(user.id, 'disable', 'Disable', true, 'Disable ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                <td class="td">
+                    <div class="flex flex-wrap items-center gap-2">
+                        {% if user.disabled %}<span class="badge-red">Disabled</span>
+                        {% elseif user.locked %}<span class="badge-amber">Locked</span>
+                        {% else %}<span class="badge-green">Active</span>{% endif %}
+                        {% if user.must_change_password %}<span class="badge-slate">Must change password</span>{% endif %}
+                    </div>
+                </td>
+                <td class="td">
+                    <span class="{{ user.upstreams ? 'text-slate-900' : 'text-slate-400' }}">{{ user.upstreams ?: 'None' }}</span>
+                    <a class="link ml-3 text-sm" href="/users/{{ user.id }}/access">Edit</a>
+                </td>
+                <td class="td">
+                    <div class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
+                        {{ u.action(user.id, 'reset-password', 'Reset password', false, 'Reset the password of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                        {{ u.action(user.id, 'reset-totp', 'Reset TOTP', false, 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                        {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock') }}{% endif %}
+                        {% if not self %}
+                            {{ u.action(user.id, 'admin', user.is_admin ? 'Remove admin' : 'Make admin') }}
+                            {% if user.disabled %}
+                                {{ u.action(user.id, 'enable', 'Enable') }}
+                            {% else %}
+                                {{ u.action(user.id, 'disable', 'Disable', true, 'Disable ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
+                            {% endif %}
                         {% endif %}
-                        {{ u.action(user.id, 'admin', user.is_admin ? 'Remove admin' : 'Make admin') }}
-                    {% endif %}
-                </div></td>
+                    </div>
+                </td>
             </tr>
         {% endfor %}
         </tbody>

@@ -1,29 +1,34 @@
 {% extends 'base.html.twig' %}
 {% block title %}MCP servers{% endblock %}
 {% block body %}
-<div class="mb-4 flex items-center justify-between gap-3">
-    <h1 class="text-2xl font-semibold">MCP servers</h1>
-    <a href="/upstreams/new" class="rounded bg-blue-600 px-4 py-3 text-white hover:bg-blue-700">Add MCP server</a>
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight">MCP servers</h1>
+        <p class="mt-1 text-slate-500">Each server gets its own ChatGPT connector URL.</p>
+    </div>
+    <a href="/upstreams/new" class="btn-primary">Add MCP server</a>
 </div>
 {% if upstreams is empty %}
-    <p class="rounded-lg bg-panel p-6 text-gray-600 shadow">No MCP servers yet. Add one, then paste its connector URL into ChatGPT.</p>
+    <div class="card p-10 text-center text-slate-500">No MCP servers yet. Add one, then paste its connector URL into ChatGPT.</div>
 {% else %}
-<div class="overflow-x-auto rounded-lg bg-panel shadow">
-    <table class="w-full text-left">
-        <thead class="bg-gray-50 text-gray-600">
-            <tr><th class="px-4 py-3 font-medium">Name</th><th class="px-4 py-3 font-medium">Type</th><th class="px-4 py-3 font-medium">Auth</th><th class="px-4 py-3 font-medium">ChatGPT connector URL</th><th class="px-4 py-3 font-medium"></th></tr>
+<div class="card overflow-x-auto">
+    <table class="w-full">
+        <thead class="border-b border-slate-200 bg-slate-50">
+            <tr><th class="th">Name</th><th class="th">Type</th><th class="th">Auth</th><th class="th">ChatGPT connector URL</th><th class="th text-right">Actions</th></tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody class="divide-y divide-slate-100">
         {% for upstream in upstreams %}
-            <tr class="hover:bg-gray-50">
-                <td class="px-4 py-3 font-medium">{{ upstream.name }}</td>
-                <td class="px-4 py-3"><span class="rounded bg-blue-200 px-2 py-0.5 text-sm font-medium uppercase text-blue-900">{{ upstream.type }}</span></td>
-                <td class="px-4 py-3">{{ upstream.auth_type }}, {{ upstream.auth_mode == 'shared' ? 'shared' : 'per user' }}</td>
-                <td class="px-4 py-3">
-                    <code class="rounded bg-white px-2 py-1 text-sm">{{ upstream.chatgpt_url }}</code>
-                    <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="ml-2 rounded bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700">Copy</button>
+            <tr class="hover:bg-slate-50">
+                <td class="td font-medium">{{ upstream.name }}</td>
+                <td class="td"><span class="badge-slate uppercase">{{ upstream.type }}</span></td>
+                <td class="td text-slate-600">{{ upstream.auth_type }}, {{ upstream.auth_mode == 'shared' ? 'shared' : 'per user' }}</td>
+                <td class="td">
+                    <div class="flex items-center gap-3">
+                        <code class="rounded-md bg-slate-100 px-2 py-1 text-sm text-slate-700">{{ upstream.chatgpt_url }}</code>
+                        <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="link text-sm">Copy</button>
+                    </div>
                 </td>
-                <td class="px-4 py-3 text-right"><a class="rounded bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
+                <td class="td text-right"><a class="link text-sm" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
             </tr>
         {% endfor %}
         </tbody>

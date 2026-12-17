@@ -1,10 +1,60 @@
 @import "tailwindcss";
 @source "../templates";
 
-@theme {
-    --color-panel: #ecebe6;
-    --color-gray-50: #e4e3dd;
-    --color-gray-100: #d9d8d1;
-    --color-green-50: #e0e4d6;
-    --color-green-100: #d5dbc9;
+@utility card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+}
+@utility btn {
+    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 font-medium transition-colors;
+}
+@utility btn-primary {
+    @apply btn bg-indigo-600 text-white hover:bg-indigo-500;
+}
+@utility btn-secondary {
+    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+}
+@utility btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-500;
+}
+@utility link {
+    @apply font-medium text-indigo-600 hover:text-indigo-800 hover:underline;
+}
+@utility link-danger {
+    @apply font-medium text-red-600 hover:text-red-800 hover:underline;
+}
+@utility input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
+}
+@utility label {
+    @apply block text-sm font-medium text-slate-700;
+}
+@utility hint {
+    @apply mt-1 block text-sm text-slate-500;
+}
+@utility error {
+    @apply mt-1 block text-sm text-red-600;
+}
+@utility badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
+}
+@utility badge-green {
+    @apply badge bg-emerald-50 text-emerald-700 ring-emerald-600/20;
+}
+@utility badge-red {
+    @apply badge bg-red-50 text-red-700 ring-red-600/20;
+}
+@utility badge-amber {
+    @apply badge bg-amber-50 text-amber-800 ring-amber-600/20;
+}
+@utility badge-indigo {
+    @apply badge bg-indigo-50 text-indigo-700 ring-indigo-600/20;
+}
+@utility badge-slate {
+    @apply badge bg-slate-100 text-slate-700 ring-slate-500/20;
+}
+@utility th {
+    @apply px-6 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase;
+}
+@utility td {
+    @apply px-6 py-4 align-middle;
 }

@@ -18,8 +18,8 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `ui/config/packages/security.yaml`: `/login` and `/` public, everything else needs `ROLE_ADMIN`.
 
 ## Layout
-- `base.html.twig`: dark top navigation (MCP servers, Users) with the active section on blue, the signed in user and Sign out; on narrow screens it folds into a Menu. Content spans the full width.
-- Look follows `~/projects/bike-orders/app`: warm gray palette set in the `@theme` block of `assets/app.css` (`--color-panel`, overridden `gray-50/100`), tables and forms in `bg-panel` panels with a shadow, blue primary buttons, gray Cancel, actions as solid gray buttons (Disable and Delete red), status and role as colored badges.
+- `base.html.twig`: dark top navigation (MCP servers, Users) with the active section highlighted, the signed in user and Sign out; on narrow screens it folds into a Menu. Content is centred, at most 1280 px wide.
+- Look: neutral slate palette with indigo accents. Shared classes are Tailwind `@utility` rules in `assets/app.css` (`card`, `btn-primary`, `btn-secondary`, `btn-danger`, `link`, `link-danger`, `input`, `label`, `hint`, `error`, `badge-*`, `th`, `td`). Content is centred at `max-w-7xl`; row actions are text links (Disable red); status and role are pill badges.
 
 ## Routes
 - `GET|POST /login`: username, password and TOTP. Password fields here and on `/password` use `templates/security/_password_input.html.twig`, with an eye button that shows or hides the value (script in `base.html.twig`). Only users with `is_admin = 1` that are not disabled or locked get in. Every failure (including a non admin) counts in `failed_logins`; after 5 (`UserRepository::MAX_FAILED_LOGINS`) the account is locked for `LOGIN_LOCK_MINUTES`. Success redirects to `/upstreams`, or to `/password` when `must_change_password` is set.

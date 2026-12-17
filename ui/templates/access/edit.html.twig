@@ -1,21 +1,21 @@
 {% extends 'base.html.twig' %}
 {% block title %}Access of {{ user.username }}{% endblock %}
 {% block body %}
-<form method="post" class="max-w-xl space-y-4 rounded-lg bg-panel p-6 shadow">
-    <h1 class="text-2xl font-semibold">MCP servers {{ user.username }} can use</h1>
+<form method="post" class="mx-auto max-w-xl space-y-5 card p-8">
+    <h1 class="text-2xl font-bold tracking-tight">MCP servers {{ user.username }} can use</h1>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('access') }}">
     {% for upstream in upstreams %}
-        <label class="flex items-center gap-3">
-            <input type="checkbox" name="upstreams[{{ upstream.name }}]" value="1" {{ upstream.granted ? 'checked' }}>
+        <label class="flex items-center gap-3 pt-2">
+            <input type="checkbox" class="h-4 w-4 accent-indigo-600" name="upstreams[{{ upstream.name }}]" value="1" {{ upstream.granted ? 'checked' }}>
             {{ upstream.name }}
         </label>
     {% else %}
-        <p class="text-sm text-gray-600">No MCP servers yet. <a class="underline" href="/upstreams/new">Add one</a>.</p>
+        <p class="text-sm text-slate-600">No MCP servers yet. <a class="link" href="/upstreams/new">Add one</a>.</p>
     {% endfor %}
-    <p class="text-sm font-normal text-gray-600">Removing a server deletes the user's own token for it and signs them out of ChatGPT.</p>
+    <p class="hint">Removing a server deletes the user's own token for it and signs them out of ChatGPT.</p>
     <div class="flex items-center gap-3">
-        <button type="submit" class="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">Save access</button>
-        <a href="/users" class="rounded bg-gray-600 px-4 py-2 text-white hover:bg-gray-700">Cancel</a>
+        <button type="submit" class="btn-primary">Save access</button>
+        <a href="/users" class="btn-secondary">Cancel</a>
     </div>
 </form>
 {% endblock %}

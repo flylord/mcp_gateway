@@ -6,35 +6,35 @@
     <title>{% block title %}MCP Gateway admin{% endblock %}</title>
     <link rel="stylesheet" href="/build/app.css">
 </head>
-<body class="min-h-screen bg-gray-100 text-gray-900">
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
     {% if app.user %}
     {% set path = app.request.pathInfo %}
     {% set section = path starts with '/upstreams' ? 'upstreams' : (path starts with '/users' ? 'users' : '') %}
-    <nav class="bg-gray-900 text-white">
-        <details data-nav class="group">
-            <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 md:hidden">
+    <nav class="bg-slate-900">
+        <details data-nav class="mx-auto max-w-7xl">
+            <summary class="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-white md:hidden">
                 <span class="font-semibold">MCP Gateway</span>
-                <span class="text-sm text-gray-300">Menu</span>
+                <span class="text-sm text-slate-300">Menu</span>
             </summary>
-            <div class="md:flex md:items-center md:justify-between">
-                <div class="flex flex-col md:flex-row md:items-center md:gap-2 md:px-4">
-                    <a href="/upstreams" class="hidden font-semibold md:mr-4 md:block md:py-2">MCP Gateway</a>
+            <div class="md:flex md:h-16 md:items-center md:justify-between md:px-6">
+                <div class="flex flex-col pb-2 md:flex-row md:items-center md:gap-1 md:pb-0">
+                    <a href="/upstreams" class="hidden text-lg font-semibold text-white md:mr-8 md:block">MCP Gateway</a>
                     {% for key, label in {upstreams: 'MCP servers', users: 'Users'} %}
-                    <a href="/{{ key }}" class="block px-4 py-3 md:rounded md:py-2 {{ section == key ? 'bg-blue-600 font-semibold hover:bg-blue-700' : 'hover:bg-gray-800' }}"{{ section == key ? ' aria-current="page"' }}>{{ label }}</a>
+                    <a href="/{{ key }}" class="px-6 py-2 font-medium md:rounded-lg md:px-4 {{ section == key ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}"{{ section == key ? ' aria-current="page"' }}>{{ label }}</a>
                     {% endfor %}
                 </div>
-                <div class="flex flex-col md:flex-row md:items-center md:gap-2 md:px-4">
-                    <span class="block px-4 py-3 text-gray-300 md:py-2">{{ app.user.userIdentifier }}</span>
-                    <a href="/logout" class="block px-4 py-3 hover:bg-gray-800 md:rounded md:py-2">Sign out</a>
+                <div class="flex flex-col border-t border-white/10 py-2 md:flex-row md:items-center md:gap-4 md:border-0 md:py-0">
+                    <span class="px-6 py-2 text-sm text-slate-400 md:px-0">{{ app.user.userIdentifier }}</span>
+                    <a href="/logout" class="px-6 py-2 font-medium text-slate-300 hover:text-white md:rounded-lg md:px-4 md:hover:bg-white/5">Sign out</a>
                 </div>
             </div>
         </details>
     </nav>
     {% endif %}
-    <main class="px-4 py-6">
+    <main class="mx-auto max-w-7xl px-6 py-10">
         {% for type, messages in app.flashes %}
             {% for message in messages %}
-                <div role="{{ type == 'error' ? 'alert' : 'status' }}" class="mb-4 rounded border px-4 py-3 text-sm {{ type == 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-700' }}">{{ message }}</div>
+                <div role="{{ type == 'error' ? 'alert' : 'status' }}" class="mb-6 rounded-lg border px-4 py-3 {{ type == 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800' }}">{{ message }}</div>
             {% endfor %}
         {% endfor %}
         {% block body %}{% endblock %}
