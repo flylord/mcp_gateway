@@ -25,25 +25,38 @@ final class CreateAdminCommandTest extends WebTestCase {
         $this->tester = new CommandTester($application->find('app:admin:create'));
     }
 
-    public function testCreatesAnAdminAndPrintsCredentials(): void {
+    public function testCreatesAnAdminWithTheEnteredPassword(): void {
+        $this->tester->setInputs(['chosen-secret', 'chosen-secret']);
         $status = $this->tester->execute(['username' => 'boss@example.com']);
         self::assertSame(0, $status);
         $output = $this->tester->getDisplay();
-        $password = preg_match('/Temporary password: (\S{24})/', $output, $match) === 1 ? $match[1] : '';
-        self::assertSame(24, strlen($password));
+        self::assertStringNotContainsString('Temporary password', $output);
         self::assertStringContainsString('otpauth://totp/', $output);
         $row = $this->db->user('boss@example.com');
         self::assertSame(1, (int) $row['is_admin']);
-        self::assertSame(1, (int) $row['must_change_password']);
-        self::assertTrue(password_verify($password, (string) $row['password_hash']));
+        self::assertSame(0, (int) $row['must_change_password']);
+        self::assertTrue(password_verify('chosen-secret', (string) $row['password_hash']));
         self::assertSame(20, strlen(SecretBox::open($this->db->key(), (string) $row['totp_secret'])));
     }
 
-    public function testRejectsABadOrTakenUsername(): void {
-        self::assertSame(1, $this->tester->execute(['username' => 'not-an-email']));
-        self::assertStringContainsString('must be an email address', $this->tester->getDisplay());
-        $this->tester->execute(['username' => 'boss@example.com']);
+    public function testTakesThePasswordFromTheOption(): void {
+        self::assertSame(0, $this->tester->execute(['username' => 'boss@example.com', '--password' => 'option-secret'], ['interactive' => false]));
+        self::assertTrue(password_verify('option-secret', (string) $this->db->user('boss@example.com')['password_hash']));
+    }
+
+    public function testRejectsMismatchedOrShortPasswords(): void {
+        $this->tester->setInputs(['first-secret', 'other-secret']);
         self::assertSame(1, $this->tester->execute(['username' => 'boss@example.com']));
+        self::assertStringContainsString('do not match', $this->tester->getDisplay());
+        self::assertSame(1, $this->tester->execute(['username' => 'boss@example.com', '--password' => 'short']));
+        self::assertStringContainsString('at least 8 characters', $this->tester->getDisplay());
+    }
+
+    public function testRejectsABadOrTakenUsername(): void {
+        self::assertSame(1, $this->tester->execute(['username' => 'not-an-email', '--password' => 'long-enough']));
+        self::assertStringContainsString('must be an email address', $this->tester->getDisplay());
+        $this->tester->execute(['username' => 'boss@example.com', '--password' => 'long-enough']);
+        self::assertSame(1, $this->tester->execute(['username' => 'boss@example.com', '--password' => 'long-enough']));
         self::assertStringContainsString('already exists', $this->tester->getDisplay());
     }
 }

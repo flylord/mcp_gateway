@@ -8,7 +8,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 
 ## Key files
 - `app/ui/src/Controller/`: `SecurityController` (login, logout, password), `UpstreamController`, `UserController`, `AccessController`, `HomeController` (`/` redirects to `/login`).
-- `app/ui/src/Command/CreateAdminCommand.php`: console command `app:admin:create <email>`, creates an admin through `UserService::create()` and prints the credentials with a terminal QR code (`UserService::terminalQr()`).
+- `app/ui/src/Command/CreateAdminCommand.php`: console command `app:admin:create <email> [--password=...]`, asks for the password twice (hidden) unless `--password` is given, creates an admin through `UserService::create()` with that password and no forced change, and prints the TOTP URI with a terminal QR code (`UserService::terminalQr()`).
 - `app/ui/src/Security/`: `AdminAuthenticator`, `AdminUser`, `AdminUserProvider`, `LoginEntryPoint`, `MustChangePasswordSubscriber`, `PasswordHasher`.
 - `app/ui/src/Service/`: `UpstreamService`, `UserService`, `AccessService`, `PasswordChangeService`, `TokenRevoker`, `UserCredentials`.
 - `app/ui/src/Repository/`: `UpstreamRepository`, `UserRepository`, `AccessRepository`, `TokenRepository`.
@@ -39,7 +39,7 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - Delete revokes the tokens of every user with access, then deletes the row; grants and credentials go by cascade.
 - Token revocation (`TokenRevoker`, `TokenRepository::revokeUsers()`): in one transaction sets `revoked_at` on active refresh tokens, deletes unused auth codes and increments `users.token_generation`, which kills issued access tokens. Triggered by reset password, reset TOTP, disable, deleting an upstream, and removing access.
 - An admin cannot disable their own account. Admin rights are given when the user is created, by the Role field or by `app:admin:create`; an existing user's role cannot be changed.
-- Admins are created by the console command `app:admin:create <email>` (`app/ui/src/Command/CreateAdminCommand.php`), run in Docker: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>`. Usernames are email addresses (`UserService::USERNAME_PATTERN`, at most 64 characters), trimmed and lowercased, both here and on the Users page. It prints the temporary password, the TOTP URI and the QR code drawn in the terminal.
+- Admins are created by the console command `app:admin:create <email>` (`app/ui/src/Command/CreateAdminCommand.php`), run in Docker: `docker compose -f Dockers/docker-compose.yml exec symfony bin/console app:admin:create <email>`. Usernames are email addresses (`UserService::USERNAME_PATTERN`, at most 64 characters), trimmed and lowercased, both here and on the Users page. The admin types the password (at least 8 characters, `PasswordChangeService::MIN_LENGTH`) or passes `--password`; `must_change_password` is 0. It prints the TOTP URI and the QR code drawn in the terminal. Errors: mismatched passwords, a short password, a bad or taken username, exit code 1.
 
 ## Configuration
 `app/ui/.env` and `app/ui/.env.local`, both gitignored. Variables: `APP_ENV`, `APP_SECRET`, `APP_SHARE_DIR`, `DEFAULT_URI`, `DATABASE_URL`, `GATEWAY_ENCRYPTION_KEY` (same value as `app/gateway/api/.env`), `GATEWAY_PUBLIC_URL` (gateway public origin, for connector URLs), `LOGIN_LOCK_MINUTES`.

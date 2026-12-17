@@ -79,12 +79,12 @@ final readonly class UserRepository {
         return $this->db->fetchOne('SELECT 1 FROM users WHERE username = ?', [$username]) !== false;
     }
 
-    public function insert(string $username, string $passwordHash, string $sealedTotp, bool $admin = false): int {
+    public function insert(string $username, string $passwordHash, string $sealedTotp, bool $admin = false, bool $mustChangePassword = true): int {
         $this->db->insert('users', [
             'username' => $username,
             'password_hash' => $passwordHash,
             'totp_secret' => $sealedTotp,
-            'must_change_password' => 1,
+            'must_change_password' => (int) $mustChangePassword,
             'is_admin' => (int) $admin,
         ]);
 
