@@ -8,7 +8,7 @@ import { UserAdmin } from '../src/cli/user-admin.js';
 import { AUTH_CODE_STORE, type AuthCodeStore } from '../src/oauth/auth-codes.js';
 import { AuthorizationService } from '../src/oauth/authorize.js';
 import { CLIENT_METADATA_FETCHER } from '../src/oauth/client-metadata.provider.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -56,17 +56,19 @@ describeDb('GET /authorize', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
   });
 
-  it('redirects to login, then a granted user gets a single use code stored by hash', async () => {
+  it('redirects to login, then the owner gets a single use code stored by hash', async () => {
     await readyUser(admin, 'alice@example.com');
-    await admin.grant('alice@example.com', 'b2b');
+    await giveUpstream(db, 'alice@example.com', 'b2b');
     const response = await request(app.getHttpServer()).get('/authorize').query(query);
     expect(response.status).toBe(302);
     expect(response.headers['cache-control']).toBe('no-store');
@@ -85,7 +87,7 @@ describeDb('GET /authorize', () => {
     expect(location.searchParams.get('iss')).toBe(issuer);
   });
 
-  it('denies a user without a grant in user_upstreams', async () => {
+  it('denies a user who does not own the upstream', async () => {
     await readyUser(admin, 'bob@example.com');
     const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('bob@example.com'), username: 'bob@example.com' }));
     expect(location.searchParams.get('error')).toBe('access_denied');
@@ -94,7 +96,7 @@ describeDb('GET /authorize', () => {
 
   it('rejects an expired code', async () => {
     await readyUser(admin, 'alice@example.com');
-    await admin.grant('alice@example.com', 'b2b');
+    await giveUpstream(db, 'alice@example.com', 'b2b');
     const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('alice@example.com'), username: 'alice@example.com' }));
     await db.query('UPDATE auth_codes SET expires_at = NOW(3) - INTERVAL 1 SECOND');
     expect(await app.get<AuthCodeStore>(AUTH_CODE_STORE).consume(location.searchParams.get('code')!)).toBeUndefined();

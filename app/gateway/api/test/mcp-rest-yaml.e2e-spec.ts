@@ -7,9 +7,8 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app-setup.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
-import { sealCredential } from '../src/crypto/credential-box.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -42,6 +41,7 @@ describeDb('hand written YAML tools with an API key', () => {
         url: `http://127.0.0.1:${(api.address() as AddressInfo).port}/v1`,
         auth_type: 'api_key',
         auth_header: 'X-Api-Key',
+        secret: 'alice-key',
         rest_config: {
           tools: [
             { name: 'get_note', description: 'Reads one note', method: 'GET', path: '/notes/{id}', parameters: [{ name: 'id', in: 'path', type: 'integer' }] },
@@ -55,17 +55,18 @@ describeDb('hand written YAML tools with an API key', () => {
     configureApp(app, config.env);
     await app.init();
     db = app.get(DataSource);
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await readyUser(admin, 'alice@example.com');
-    await admin.grant('alice@example.com', 'notes');
+    await giveUpstream(db, 'alice@example.com', 'notes');
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
-    await db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, 'notes', sealCredential(config.env.encryptionKey, userId, 'notes', 'alice-key')]);
     token = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/notes`, scope: undefined });
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
     api?.closeAllConnections();
     await new Promise<void>((resolve) => (api ? api.close(() => resolve()) : resolve()));

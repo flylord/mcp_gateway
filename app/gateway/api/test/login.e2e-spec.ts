@@ -10,7 +10,7 @@ import { UserAdmin } from '../src/cli/user-admin.js';
 import { GATEWAY_CONFIG } from '../src/config/gateway-config.token.js';
 import type { GatewayConfig } from '../src/config/load-config.js';
 import { CLIENT_METADATA_FETCHER } from '../src/oauth/client-metadata.provider.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'http://localhost:3010';
@@ -56,17 +56,19 @@ describeDb('login page', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
   });
 
-  async function createUser(username: string, options: { grant?: boolean; changed?: boolean } = {}) {
+  async function createUser(username: string, options: { owns?: boolean; changed?: boolean } = {}) {
     const created = await readyUser(admin, username);
-    if (options.grant !== false) await admin.grant(username, 'b2b');
+    if (options.owns !== false) await giveUpstream(db, username, 'b2b');
     if (options.changed !== false) await db.query('UPDATE users SET must_change_password = 0 WHERE username = ?', [username]);
     const secret = base32Decode(new URL(created.totpUri).searchParams.get('secret')!);
     return { password: created.password, totp: () => totpCode(secret, Date.now()) };
@@ -103,6 +105,17 @@ describeDb('login page', () => {
     expect(page.text).toContain('expired');
   });
 
+  it('refuses a sign in without an authorization request', async () => {
+    const page = await request(app.getHttpServer()).get('/login');
+    expect(page.status).toBe(400);
+    expect(page.text).toContain('expired');
+    const alice = await createUser('alice@example.com');
+    const { agent, csrf } = await openLogin();
+    const response = await agent.post('/login').type('form').send({ request: '', csrf, username: 'alice@example.com', password: alice.password, totp: alice.totp() });
+    expect(response.status).toBe(400);
+    expect(response.headers['set-cookie'] ?? []).not.toEqual(expect.arrayContaining([expect.stringContaining('session')]));
+  });
+
   it('logs in with password and TOTP and redirects to the client with a code', async () => {
     const alice = await createUser('alice@example.com');
     const { agent, requestId, csrf } = await openLogin();
@@ -115,8 +128,8 @@ describeDb('login page', () => {
     expect(location.searchParams.get('iss')).toBe(issuer);
   });
 
-  it('redirects with access_denied when the user has no grant', async () => {
-    const bob = await createUser('bob@example.com', { grant: false });
+  it('redirects with access_denied when the user does not own the upstream', async () => {
+    const bob = await createUser('bob@example.com', { owns: false });
     const { agent, requestId, csrf } = await openLogin();
     const response = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'bob@example.com', password: bob.password, totp: bob.totp() });
     expect(response.status).toBe(302);

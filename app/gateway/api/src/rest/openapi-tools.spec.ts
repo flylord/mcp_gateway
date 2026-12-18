@@ -12,7 +12,7 @@ const options = { timeoutMs: 2000, maxResponseBytes: 10_000 };
 const updatedAt = new Date('2026-12-14T10:00:00Z');
 
 function upstream(url: string, operations: string[], descriptions: Record<string, string> = {}): Upstream {
-  return { name: 'pets', type: 'rest', url, auth: { type: 'bearer', mode: 'shared' }, openapi: { spec: `${url}/pets.yaml`, operations, descriptions }, updatedAt };
+  return { name: 'pets', type: 'rest', url, auth: { type: 'bearer' }, openapi: { spec: `${url}/pets.yaml`, operations, descriptions }, updatedAt };
 }
 
 describe('OpenAPI tools', () => {
@@ -107,7 +107,7 @@ describe('OpenAPI tools', () => {
 
   it('source answers only for upstreams with an openapi block', async () => {
     const withSpec = upstream(base, ['deletePet']);
-    const plain: Upstream = { name: 'plain', type: 'rest', url: base, auth: { type: 'bearer', mode: 'per_user' }, updatedAt };
+    const plain: Upstream = { name: 'plain', type: 'rest', url: base, auth: { type: 'bearer' }, updatedAt };
     const source = new OpenApiToolSource(options);
     expect((await source.tools(withSpec))!.map((t) => t.definition.name)).toEqual(['deletePet']);
     expect(await source.tools(plain)).toBeUndefined();

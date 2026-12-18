@@ -15,7 +15,6 @@ import { clientMetadataProviders } from "./oauth/client-metadata.provider.js";
 import { DiscoveryController } from "./oauth/discovery.controller.js";
 import { TokenController } from "./oauth/token.controller.js";
 import { tokenProviders } from "./oauth/token.provider.js";
-import { TokensController } from "./tokens/tokens.controller.js";
 import { DataSource } from "typeorm";
 
 @Module({})
@@ -32,7 +31,6 @@ export class AppModule {
         LoginController,
         ActivationController,
         TokenController,
-        TokensController,
       ],
       providers: [
         { provide: GATEWAY_CONFIG, useValue: config },

@@ -103,15 +103,12 @@ final class UserTest extends WebTestCase {
         self::assertSelectorTextContains('#add-user', 'already exists');
     }
 
-    public function testCreateGrantsTheChosenServers(): void {
-        foreach (['b2b', 'ponude'] as $name) {
-            $this->db->connection()->insert('upstreams', ['name' => $name, 'type' => 'mcp', 'url' => 'https://'.$name.'.example.com/mcp', 'auth_type' => 'bearer', 'auth_mode' => 'per_user']);
-        }
+    public function testListShowsTheServersEachUserOwns(): void {
+        $id = $this->db->createUser('alice', admin: false)['id'];
+        $this->db->connection()->insert('upstreams', ['name' => 'b2b', 'owner_id' => $id, 'type' => 'mcp', 'url' => 'https://b2b.example.com/mcp', 'auth_type' => 'bearer']);
         $crawler = $this->client->request('GET', '/users');
-        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'carol@example.com', 'upstreams[b2b]' => '1']));
-        $this->linkToken();
-        $id = (int) $this->db->user('carol@example.com')['id'];
-        self::assertSame(['b2b'], $this->db->connection()->fetchFirstColumn('SELECT upstream_name FROM user_upstreams WHERE user_id = ?', [$id]));
+        self::assertStringContainsString('b2b', $crawler->filter('tr:contains("alice")')->text());
+        self::assertCount(0, $crawler->filter('a:contains("Edit access")'));
     }
 
     public function testCreateWithTheAdminRole(): void {

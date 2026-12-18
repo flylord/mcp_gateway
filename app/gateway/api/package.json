@@ -13,8 +13,6 @@
     "user:enable": "pnpm run cli user:enable",
     "user:unlock": "pnpm run cli user:unlock",
     "user:list": "pnpm run cli user:list",
-    "user:grant": "pnpm run cli user:grant",
-    "user:revoke": "pnpm run cli user:revoke",
     "tokens:revoke-all": "pnpm run cli tokens:revoke-all",
     "start": "node dist/main.js",
     "start:dev": "tsc -p tsconfig.build.json && node --watch --env-file-if-exists=.env dist/main.js",

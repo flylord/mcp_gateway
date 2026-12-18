@@ -65,20 +65,6 @@ export const COMMANDS: Record<string, Command> = {
       }
     },
   },
-  'user:grant': {
-    args: ['username', 'upstream'],
-    async run(admin, [username, upstream], { out }) {
-      await admin.grant(username!, upstream!);
-      out(`Granted ${upstream} to ${username}`);
-    },
-  },
-  'user:revoke': {
-    args: ['username', 'upstream'],
-    async run(admin, [username, upstream], { out }) {
-      const removed = await admin.revoke(username!, upstream!);
-      out(removed ? `Revoked ${upstream} from ${username}` : `${username} had no grant for ${upstream}`);
-    },
-  },
   'tokens:revoke-all': {
     args: ['username'],
     optional: true,

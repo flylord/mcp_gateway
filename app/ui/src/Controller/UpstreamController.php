@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Security\AdminUser;
 use App\Service\UpstreamService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,19 +16,19 @@ final class UpstreamController extends AbstractController {
 
     #[Route('/upstreams', name: 'upstreams', methods: ['GET'])]
     public function index(): Response {
-        return $this->render('upstreams/index.html.twig', ['upstreams' => $this->upstreams->list()]);
+        return $this->render('upstreams/index.html.twig', ['upstreams' => $this->upstreams->list($this->me()->id)]);
     }
 
     #[Route('/upstreams/new', name: 'upstream_new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response {
         $form = $request->request->all();
         if (!$request->isMethod('POST')) {
-            return $this->renderForm(null, ['type' => 'mcp', 'auth_type' => 'bearer', 'auth_mode' => 'shared'], []);
+            return $this->renderForm(null, ['type' => 'mcp', 'auth_type' => 'bearer'], []);
         }
         if (!$this->isCsrfTokenValid('upstream', (string) $request->request->get('_csrf_token'))) {
             return $this->renderForm(null, $form, ['form' => 'The form expired, try again.']);
         }
-        $result = $this->upstreams->create($form);
+        $result = $this->upstreams->create($form, $this->me()->id);
         if ($result->errors !== []) {
             return $this->renderForm(null, $form, $result->errors);
         }
@@ -62,19 +63,28 @@ final class UpstreamController extends AbstractController {
             return $this->redirect('/upstreams/'.$name.'/edit');
         }
         $this->upstreams->delete($name);
-        $this->addFlash('success', 'Deleted '.$name.'. Its users lost access and were signed out.');
+        $this->addFlash('success', 'Deleted '.$name.'.');
 
         return $this->redirect('/upstreams');
     }
 
     /** @return array<string, mixed> */
     private function current(string $name): array {
-        $current = $this->upstreams->find($name);
+        $current = $this->upstreams->find($name, $this->me()->id);
         if ($current === null) {
             throw new NotFoundHttpException();
         }
 
         return $current;
+    }
+
+    private function me(): AdminUser {
+        $user = $this->getUser();
+        if (!$user instanceof AdminUser) {
+            throw new \LogicException('The firewall lets only signed in users in.');
+        }
+
+        return $user;
     }
 
     private function saved(string $name): \Symfony\Component\HttpFoundation\RedirectResponse {

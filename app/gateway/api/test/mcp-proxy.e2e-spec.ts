@@ -8,7 +8,7 @@ import { UserAdmin } from '../src/cli/user-admin.js';
 import { UPSTREAM_AUTHORIZATION } from '../src/mcp/upstream-authorization.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -45,10 +45,10 @@ describeDb('/mcp/<name> proxy', () => {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     db = app.get(DataSource);
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
     const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer });
     await readyUser(admin, 'alice@example.com');
-    for (const name of names) await admin.grant('alice@example.com', name);
+    for (const name of names) await giveUpstream(db, 'alice@example.com', name);
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
     const tokens: Record<string, string> = {};
     for (const name of names) {
@@ -64,7 +64,9 @@ describeDb('/mcp/<name> proxy', () => {
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
     await Promise.all([plain?.close(), session?.close(), sse?.close(), slow?.close(), locked?.close()]);
   });

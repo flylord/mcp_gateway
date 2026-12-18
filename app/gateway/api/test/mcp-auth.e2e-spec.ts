@@ -5,7 +5,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream, takeUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -29,14 +29,16 @@ describeDb('/mcp/<name> access', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
     await readyUser(admin, 'alice@example.com');
-    await admin.grant('alice@example.com', 'b2b');
+    await giveUpstream(db, 'alice@example.com', 'b2b');
     aliceId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
   });
 
@@ -47,7 +49,7 @@ describeDb('/mcp/<name> access', () => {
   });
 
   it('rejects a token for /mcp/a on /mcp/b', async () => {
-    await admin.grant('alice@example.com', 'ponude');
+    await giveUpstream(db, 'alice@example.com', 'ponude');
     const response = await request(app.getHttpServer()).post('/mcp/ponude').set('Authorization', `Bearer ${await token('b2b')}`);
     expect(response.status).toBe(401);
     expect(response.headers['www-authenticate']).toContain('error="invalid_token"');
@@ -56,7 +58,7 @@ describeDb('/mcp/<name> access', () => {
 
   it('returns 403 without a grant', async () => {
     const t = await token('b2b');
-    await admin.revoke('alice@example.com', 'b2b');
+    await takeUpstream(db, 'b2b');
     const response = await request(app.getHttpServer()).get('/mcp/b2b').set('Authorization', `Bearer ${t}`);
     expect(response.status).toBe(403);
     expect(response.body.error).toBe('forbidden');

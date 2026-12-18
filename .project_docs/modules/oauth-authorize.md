@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Validates `GET /authorize`, keeps the request server side until login, then issues a single use authorization code for an authenticated user with a grant for the upstream. The login page itself is in [login.md](login.md).
+Validates `GET /authorize`, keeps the request server side until login, then issues a single use authorization code for an authenticated user who owns the upstream. The login page itself is in [login.md](login.md).
 
 ## Key files
 
@@ -11,7 +11,7 @@ Validates `GET /authorize`, keeps the request server side until login, then issu
 - `app/gateway/api/src/oauth/authorize.provider.ts`: Nest providers
 - `app/gateway/api/src/oauth/pending-authorizations.ts`: `PendingAuthorizations`, in memory, 10 minute TTL, opaque 43 character id
 - `app/gateway/api/src/oauth/auth-codes.ts`: `AuthCodeStore`, `AUTH_CODE_STORE`, `DbAuthCodeStore` (wired: `auth_codes` table, SHA-256 hash as key, `expires_at` 60 s after insert by database clock, `consume` marks `used_at` with one conditional `UPDATE` so a code works once), `InMemoryAuthCodeStore` (unit tests only)
-- `app/gateway/api/src/oauth/db-grants.ts`: `DbUpstreamGrants`, wired as `UPSTREAM_GRANTS`, reads `user_upstreams`
+- `app/gateway/api/src/oauth/db-grants.ts`: `DbUpstreamGrants`, wired as `UPSTREAM_GRANTS`, allows a user only for an upstream whose `owner_id` is that user
 
 ## Flow
 
@@ -27,4 +27,4 @@ Validates `GET /authorize`, keeps the request server side until login, then issu
 
 ## Tests
 
-`app/gateway/api/src/oauth/authorize.spec.ts`, `app/gateway/api/test/authorize.e2e-spec.ts` (fake fetcher; real users and grants on the test database; checks the stored hash, 60 s TTL, single use and expiry).
+`app/gateway/api/src/oauth/authorize.spec.ts`, `app/gateway/api/test/authorize.e2e-spec.ts` (fake fetcher; real users and owned upstreams on the test database; checks the stored hash, 60 s TTL, single use and expiry).

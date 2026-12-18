@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Security\AdminUser;
-use App\Service\AccessService;
 use App\Service\ActivationLinks;
 use App\Service\UserService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -15,15 +14,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class UserController extends AbstractController {
-    public function __construct(
-        private readonly UserService $users,
-        private readonly AccessService $access,
-    ) {
+    public function __construct(private readonly UserService $users) {
     }
 
     #[Route('/users', name: 'users', methods: ['GET'])]
     public function index(): Response {
-        return $this->renderList('', [], null);
+        return $this->renderList('', null);
     }
 
     #[Route('/users/new', name: 'user_create', methods: ['POST'])]
@@ -32,25 +28,20 @@ final class UserController extends AbstractController {
             return $this->redirect('/users');
         }
         $email = trim((string) $request->request->get('email'));
-        $wanted = array_keys($request->request->all('upstreams'));
         $admin = $request->request->get('role') === 'admin';
         $result = $this->users->create($email, $admin);
         if ($result['id'] === null || $result['link'] === null) {
-            return $this->renderList($email, $wanted, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY, $admin);
+            return $this->renderList($email, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY, $admin);
         }
-        $this->access->save($result['id'], $wanted);
 
         return $this->renderLink($email, $result['link'], 'Created');
     }
 
-    /** @param list<int|string> $wanted */
-    private function renderList(string $email, array $wanted, ?string $error, int $status = Response::HTTP_OK, bool $admin = false): Response {
-        $upstreams = array_map(static fn (array $u): array => ['name' => $u['name'], 'granted' => in_array($u['name'], $wanted, true)], $this->access->overview(0));
-
+    private function renderList(string $email, ?string $error, int $status = Response::HTTP_OK, bool $admin = false): Response {
         return $this->render('users/index.html.twig', [
             'users' => $this->users->list(),
             'me' => $this->me()->id,
-            'form' => ['email' => $email, 'admin' => $admin, 'error' => $error, 'upstreams' => $upstreams],
+            'form' => ['email' => $email, 'admin' => $admin, 'error' => $error],
         ], new Response(status: $status));
     }
 

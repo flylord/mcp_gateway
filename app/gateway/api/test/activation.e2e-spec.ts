@@ -9,7 +9,7 @@ import { hashPassword } from '../src/auth/password.js';
 import { AppModule } from '../src/app.module.js';
 import { GATEWAY_CONFIG } from '../src/config/gateway-config.token.js';
 import type { GatewayConfig } from '../src/config/load-config.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers } from './support/test-config.js';
 
 const issuer = 'http://localhost:3010';
 const PASSWORD = 'a long new passphrase';
@@ -46,11 +46,13 @@ describeDb('activation page', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
   });
 
@@ -106,14 +108,14 @@ describeDb('activation page', () => {
     expect(secretOf(res.text).equals(secretOf(page.text))).toBe(true);
   });
 
-  it('POST success: account ready with a link to /login; second POST: 404', async () => {
+  it('POST success: account ready without a gateway sign in link; second POST: 404', async () => {
     const path = await newLink();
     const { agent, page } = await openPage(path);
     const form = { csrf: field(page.text, 'csrf'), password: PASSWORD, confirm: PASSWORD, code: totpCode(secretOf(page.text), Date.now()) };
     const res = await agent.post(path).type('form').send(form);
     expect(res.status).toBe(200);
     expect(res.text).toContain('Your account is ready');
-    expect(res.text).toContain('href="/login"');
+    expect(res.text).not.toContain('href="/login"');
     const again = await agent.post(path).type('form').send(form);
     expect(again.status).toBe(404);
     const rows = await db.query('SELECT password_hash, totp_secret FROM users WHERE username = ?', ['ana@example.com']);

@@ -2,7 +2,7 @@ import type { Upstream } from '../config/upstreams.js';
 import { type RestTool, RestToolRegistry, type RestToolSource } from './rest-tools.js';
 
 const at = new Date('2026-12-14T10:00:00Z');
-const upstream = (name: string, type: Upstream['type'], updatedAt = at): Upstream => ({ name, type, url: 'https://api.test', auth: { type: 'bearer', mode: 'per_user' }, updatedAt });
+const upstream = (name: string, type: Upstream['type'], updatedAt = at): Upstream => ({ name, type, url: 'https://api.test', auth: { type: 'bearer' }, updatedAt });
 const tool = (name: string): RestTool => ({ definition: { name, inputSchema: { type: 'object' } }, call: async () => ({ content: [] }) });
 const source = (byUpstream: Record<string, RestTool[]>): RestToolSource => ({ tools: (u) => byUpstream[u.name] });
 const names = async (registry: RestToolRegistry, u: Upstream) => (await registry.tools(u)).map((t) => t.definition.name);

@@ -35,7 +35,7 @@ final class LoginTest extends WebTestCase {
         self::assertResponseStatusCodeSame(403);
         $this->client->request('POST', '/users/new', ['email' => 'x@example.com']);
         self::assertResponseStatusCodeSame(403);
-        $this->client->request('GET', sprintf('/users/%d/access', $user['id']));
+        $this->client->request('POST', sprintf('/users/%d/reset-password', $user['id']), ['_csrf_token' => 'x']);
         self::assertResponseStatusCodeSame(403);
     }
 

@@ -34,7 +34,6 @@ describeDb('UserAdmin on MariaDB', () => {
     await db.initialize();
     admin = new UserAdmin(db, { encryptionKey: key, issuer: 'https://gw.example.com' });
     await db.query('DELETE FROM upstreams');
-    await db.query(`INSERT INTO upstreams (name, url, auth_type, auth_mode) VALUES ('b2b', 'http://localhost/mcp', 'bearer', 'per_user'), ('ponude', 'http://localhost/mcp', 'bearer', 'per_user')`);
   });
 
   beforeEach(async () => {
@@ -99,16 +98,19 @@ describeDb('UserAdmin on MariaDB', () => {
     expect((await user('alice@example.com')).disabled).toBe(0);
   });
 
-  it('grants and revokes known upstreams only', async () => {
+  it('lists the upstreams each user owns', async () => {
     await admin.createUser('alice@example.com');
-    await admin.grant('alice@example.com', 'b2b');
-    await admin.grant('alice@example.com', 'b2b');
-    await admin.grant('alice@example.com', 'ponude');
-    await expect(admin.grant('alice@example.com', 'nope')).rejects.toThrow('Unknown upstream: nope');
-    expect((await admin.list())[0]!.upstreams).toEqual(['b2b', 'ponude']);
-    expect(await admin.revoke('alice@example.com', 'b2b')).toBe(true);
-    expect(await admin.revoke('alice@example.com', 'b2b')).toBe(false);
-    expect((await admin.list())[0]!.upstreams).toEqual(['ponude']);
+    await admin.createUser('bob@example.com');
+    const alice = await user('alice@example.com');
+    await db.query(
+      "INSERT INTO upstreams (name, owner_id, url, auth_type) VALUES ('ponude', ?, 'http://localhost/mcp', 'bearer'), ('b2b', ?, 'http://localhost/mcp', 'bearer')",
+      [alice.id, alice.id],
+    );
+    const list = await admin.list();
+    expect(list.map((u) => [u.username, u.upstreams])).toEqual([
+      ['alice@example.com', ['b2b', 'ponude']],
+      ['bob@example.com', []],
+    ]);
   });
 
   it('lists users with status', async () => {

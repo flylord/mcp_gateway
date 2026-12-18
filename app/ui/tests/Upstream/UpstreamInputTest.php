@@ -13,7 +13,7 @@ final class UpstreamInputTest extends TestCase {
      * @return array<string, string>
      */
     private function form(array $over = []): array {
-        return $over + ['name' => 'b2b', 'type' => 'mcp', 'url' => 'https://b2b.example.com/mcp', 'auth_type' => 'bearer', 'auth_header' => '', 'auth_mode' => 'shared', 'secret' => 'tok', 'basic_user' => '', 'basic_password' => '', 'rest_config' => ''];
+        return $over + ['name' => 'b2b', 'type' => 'mcp', 'url' => 'https://b2b.example.com/mcp', 'auth_type' => 'bearer', 'auth_header' => '', 'secret' => 'tok', 'basic_user' => '', 'basic_password' => '', 'rest_config' => ''];
     }
 
     public function testValidSharedBearer(): void {
@@ -52,21 +52,21 @@ final class UpstreamInputTest extends TestCase {
         self::assertNull(UpstreamInput::parse($this->form(['auth_header' => 'X-Api-Key']), null, false)->row['auth_header']);
     }
 
-    public function testSharedNeedsASecretOnCreate(): void {
+    public function testNeedsASecretOnCreate(): void {
         self::assertArrayHasKey('secret', UpstreamInput::parse($this->form(['secret' => '']), null, false)->errors);
     }
 
     public function testEmptySecretOnEditKeepsTheStoredOne(): void {
-        $current = ['name' => 'b2b', 'auth_type' => 'bearer', 'auth_mode' => 'shared', 'secret' => 'sealed'];
+        $current = ['name' => 'b2b', 'auth_type' => 'bearer', 'secret' => 'sealed'];
         $result = UpstreamInput::parse($this->form(['secret' => '']), $current, false);
         self::assertSame([], $result->errors);
         self::assertNull($result->secret);
     }
 
-    public function testSwitchingToSharedOrChangingAuthTypeNeedsANewSecret(): void {
-        $perUser = ['name' => 'b2b', 'auth_type' => 'bearer', 'auth_mode' => 'per_user', 'secret' => null];
-        self::assertArrayHasKey('secret', UpstreamInput::parse($this->form(['secret' => '']), $perUser, false)->errors);
-        $bearer = ['name' => 'b2b', 'auth_type' => 'bearer', 'auth_mode' => 'shared', 'secret' => 'sealed'];
+    public function testMissingStoredSecretOrChangingAuthTypeNeedsANewSecret(): void {
+        $none = ['name' => 'b2b', 'auth_type' => 'bearer', 'secret' => null];
+        self::assertArrayHasKey('secret', UpstreamInput::parse($this->form(['secret' => '']), $none, false)->errors);
+        $bearer = ['name' => 'b2b', 'auth_type' => 'bearer', 'secret' => 'sealed'];
         self::assertArrayHasKey('basic_password', UpstreamInput::parse($this->form(['auth_type' => 'basic', 'secret' => '']), $bearer, false)->errors);
     }
 
@@ -78,12 +78,6 @@ final class UpstreamInputTest extends TestCase {
 
     public function testBasicUserMayNotContainAColon(): void {
         self::assertArrayHasKey('basic_user', UpstreamInput::parse($this->form(['auth_type' => 'basic', 'basic_user' => 'a:b', 'basic_password' => 'x']), null, false)->errors);
-    }
-
-    public function testPerUserTakesNoSecret(): void {
-        $result = UpstreamInput::parse($this->form(['auth_mode' => 'per_user', 'secret' => 'ignored']), null, false);
-        self::assertSame([], $result->errors);
-        self::assertNull($result->secret);
     }
 
     public function testRestConfigOnlyForRest(): void {
@@ -121,7 +115,7 @@ final class UpstreamInputTest extends TestCase {
     }
 
     public function testNameOnEditComesFromTheStoredRow(): void {
-        $current = ['name' => 'b2b', 'auth_type' => 'bearer', 'auth_mode' => 'shared', 'secret' => 'sealed'];
+        $current = ['name' => 'b2b', 'auth_type' => 'bearer', 'secret' => 'sealed'];
         self::assertSame('b2b', UpstreamInput::parse($this->form(['name' => 'other', 'secret' => '']), $current, false)->row['name']);
     }
 }

@@ -1,8 +1,6 @@
 import { All, BadGatewayException, Controller, GatewayTimeoutException, HttpException, HttpStatus, Inject, NotFoundException, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuditLog } from './audit-log.js';
-import { GATEWAY_CONFIG } from '../config/gateway-config.token.js';
-import type { GatewayConfig } from '../config/load-config.js';
 import { UpstreamStore } from '../config/upstream-store.js';
 import { McpAuthGuard, type McpRequest } from './mcp-auth.guard.js';
 import { McpProxy } from './mcp-proxy.js';
@@ -17,7 +15,6 @@ import { UPSTREAM_AUTHORIZATION, type UpstreamAuthorization } from './upstream-a
 @UseGuards(McpAuthGuard)
 export class McpController {
   constructor(
-    @Inject(GATEWAY_CONFIG) private readonly config: GatewayConfig,
     @Inject(UPSTREAM_AUTHORIZATION) private readonly credentials: UpstreamAuthorization,
     private readonly proxy: McpProxy,
     private readonly restServer: RestMcpServer,
@@ -43,10 +40,10 @@ export class McpController {
       res.setHeader('Retry-After', String(decision.retryAfterSeconds));
       throw new HttpException({ error: 'rate_limited', error_description: 'Too many tool calls, try again later' }, HttpStatus.TOO_MANY_REQUESTS);
     }
-    const credential = await this.credentials.authorization(upstream, userId);
+    const credential = await this.credentials.authorization(upstream);
     if (credential.kind === 'missing') {
       log('missing_credential');
-      const reply = missingCredentialReply(req.method, (req as McpRequest & { rawBody?: Buffer }).rawBody, name, `${this.config.env.issuer}/tokens`);
+      const reply = missingCredentialReply(req.method, (req as McpRequest & { rawBody?: Buffer }).rawBody, name);
       if (reply.status === 405) res.setHeader('Allow', 'POST');
       if (reply.body === undefined) res.status(reply.status).end();
       else res.status(reply.status).json(reply.body);

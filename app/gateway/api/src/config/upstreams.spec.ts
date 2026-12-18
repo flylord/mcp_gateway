@@ -3,16 +3,16 @@ import { parseUpstreamRow, type UpstreamRow } from './upstreams.js';
 const updated = new Date('2026-12-14T10:00:00Z');
 
 function row(partial: Partial<UpstreamRow>): UpstreamRow {
-  return { name: 'a', type: 'mcp', url: 'http://localhost:3001/mcp', auth_type: 'bearer', auth_header: null, auth_mode: 'per_user', rest_config: null, updated_at: updated, ...partial };
+  return { name: 'a', type: 'mcp', url: 'http://localhost:3001/mcp', auth_type: 'bearer', auth_header: null, rest_config: null, updated_at: updated, ...partial };
 }
 
 describe('parseUpstreamRow', () => {
   it('parses an mcp bearer row', () => {
-    expect(parseUpstreamRow(row({ auth_mode: 'shared' }))).toEqual({
+    expect(parseUpstreamRow(row({}))).toEqual({
       name: 'a',
       type: 'mcp',
       url: 'http://localhost:3001/mcp',
-      auth: { type: 'bearer', mode: 'shared' },
+      auth: { type: 'bearer' },
       updatedAt: updated,
     });
   });
@@ -22,7 +22,7 @@ describe('parseUpstreamRow', () => {
   });
 
   it('keeps auth_header for api_key', () => {
-    expect(parseUpstreamRow(row({ auth_type: 'api_key', auth_header: 'X-Api-Key' })).auth).toEqual({ type: 'api_key', header: 'X-Api-Key', mode: 'per_user' });
+    expect(parseUpstreamRow(row({ auth_type: 'api_key', auth_header: 'X-Api-Key' })).auth).toEqual({ type: 'api_key', header: 'X-Api-Key' });
   });
 
   it('parses a rest row with an openapi URL given as a JSON string', () => {
@@ -50,10 +50,9 @@ describe('parseUpstreamRow', () => {
   });
 
   it('reports every field problem', () => {
-    const run = () => parseUpstreamRow(row({ name: 'Bad Name', url: 'ftp://x', auth_type: 'oauth' as never, auth_mode: 'maybe' as never }));
+    const run = () => parseUpstreamRow(row({ name: 'Bad Name', url: 'ftp://x', auth_type: 'oauth' as never }));
     expect(run).toThrow('name');
     expect(run).toThrow('url');
     expect(run).toThrow('auth_type');
-    expect(run).toThrow('auth_mode');
   });
 });

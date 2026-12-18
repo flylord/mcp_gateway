@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 import { UpstreamStore } from './upstream-store.js';
 
 const updated = new Date('2026-12-14T10:00:00Z');
-const good = (name: string) => ({ name, type: 'mcp', url: 'http://localhost/mcp', auth_type: 'bearer', auth_header: null, auth_mode: 'per_user', rest_config: null, updated_at: updated });
+const good = (name: string) => ({ name, type: 'mcp', url: 'http://localhost/mcp', auth_type: 'bearer', auth_header: null, rest_config: null, updated_at: updated });
 
 function storeWith(rows: object[]) {
   const warnings: string[] = [];

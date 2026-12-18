@@ -15,10 +15,10 @@
 Public clients only. A request carrying `client_assertion`, `client_assertion_type` or `client_secret` gets 401 `invalid_client` (CIMD draft-03, Section 5.1). ChatGPT sends none of them because discovery advertises only `none`.
 
 ## authorization_code
-Requires `code`, `code_verifier` (43 to 128 unreserved characters), `client_id`, `redirect_uri`. The code is consumed first (single use), then PKCE S256, client and redirect URI must match the code; optional `resource` must equal the code's. The user must be active and still granted the upstream. Errors: 400 `invalid_request`, `invalid_grant`, `unsupported_grant_type`; repeated parameters give `invalid_request`.
+Requires `code`, `code_verifier` (43 to 128 unreserved characters), `client_id`, `redirect_uri`. The code is consumed first (single use), then PKCE S256, client and redirect URI must match the code; optional `resource` must equal the code's. The user must be active and still own the upstream. Errors: 400 `invalid_request`, `invalid_grant`, `unsupported_grant_type`; repeated parameters give `invalid_request`.
 
 ## refresh_token
-Requires `refresh_token`, `client_id`. `rotate` marks the token used with one conditional `UPDATE`; reuse of a rotated token revokes the whole family (`invalid_grant`). A client or resource mismatch, a disabled user or a removed grant also revokes the family. Success issues a new refresh token in the same family.
+Requires `refresh_token`, `client_id`. `rotate` marks the token used with one conditional `UPDATE`; reuse of a rotated token revokes the whole family (`invalid_grant`). A client or resource mismatch, a disabled user or an upstream the user no longer owns also revokes the family. Success issues a new refresh token in the same family.
 
 ## Tokens
 - Access JWT claims: `iss`, `aud` (= resource `<issuer>/mcp/<name>`), `sub` (user id), `client_id`, `scope` (if any), `iat`, `exp` (1 hour), `jti`, `gen` (`users.token_generation` at issue time). Signed with `GATEWAY_JWT_SIGNING_KEY`.

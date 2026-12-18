@@ -37,16 +37,25 @@ Moves the upstream list into the database. Deletes all rows of `user_upstreams` 
 
 - `upstreams`: name (PK, varchar 64), type (enum `mcp`, `rest`, default `mcp`), url, auth_type (enum `bearer`, `basic`, `api_key`), auth_header (nullable), auth_mode (enum `shared`, `per_user`), secret (varbinary, sealed shared secret, nullable), rest_config (json, nullable), created_at, updated_at (updated on every change). Rules: [configuration.md](configuration.md).
 - `users.is_admin` (tinyint, default 0): every active user signs in to the admin app; only admins get the Users section (`/users`) ([modules/admin-ui.md](modules/admin-ui.md)).
-- Foreign keys `user_upstreams.upstream_name` and `user_credentials.upstream_name` reference `upstreams.name` with ON DELETE CASCADE, so deleting an upstream drops its grants and stored credentials.
+- Foreign keys `user_upstreams.upstream_name` and `user_credentials.upstream_name` reference `upstreams.name` with ON DELETE CASCADE, so deleting an upstream drops its grants and stored credentials. Both tables and `auth_mode` were removed by `Version20261218100000` below.
 
 ## Admin app migration `Version20261218000000`
 
 - `users.password_hash` becomes nullable. NULL `password_hash` or NULL `totp_secret` means the user is awaiting activation and cannot sign in.
 - `user_activations`: user_id (PK, FK to `users`, cascade), token_hash (char 64, unique), pending_totp (varbinary, nullable, sealed), expires_at, created_at. See [modules/activation.md](modules/activation.md).
 
+## Admin app migration `Version20261218100000`
+
+Every MCP server has an owner.
+
+- `upstreams.owner_id` (int unsigned, NOT NULL, FK to `users`, ON DELETE CASCADE, indexed). Existing rows go to the admin with the lowest id, or the user with the lowest id when there is no admin; with no users at all they are deleted.
+- `upstreams.auth_mode` is dropped: the credential is always the upstream's own `secret`, entered by the owner, NULL until entered.
+- `user_upstreams` and `user_credentials` are dropped. Access to `/mcp/<name>` is decided by `owner_id`.
+- `down()` restores the column and both tables and grants every upstream to its owner.
+
 ## Writers
 
-The gateway API and the admin app in `app/ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, `user_upstreams`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
+The gateway API and the admin app in `app/ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
 
 ## Local databases
 

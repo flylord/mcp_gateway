@@ -5,10 +5,9 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app-setup.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
-import { sealCredential } from '../src/crypto/credential-box.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { REST_TOOL_SOURCES, type RestToolContext, type RestToolSource } from '../src/rest/rest-tools.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -42,7 +41,7 @@ describeDb('rest upstream served by the gateway', () => {
 
   beforeAll(async () => {
     const config = await testConfig(issuer, [
-      { name: 'api', type: 'rest', url: 'https://api.test/v1' },
+      { name: 'api', type: 'rest', url: 'https://api.test/v1', secret: 'alice-key' },
       { name: 'api_missing', type: 'rest', url: 'https://api.test/v1' },
       'other',
     ]);
@@ -54,13 +53,12 @@ describeDb('rest upstream served by the gateway', () => {
     configureApp(app, config.env);
     await app.init();
     db = app.get(DataSource);
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await readyUser(admin, 'alice@example.com');
-    await admin.grant('alice@example.com', 'api');
-    await admin.grant('alice@example.com', 'api_missing');
+    await giveUpstream(db, 'alice@example.com', 'api');
+    await giveUpstream(db, 'alice@example.com', 'api_missing');
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
-    await db.query('INSERT INTO user_credentials (user_id, upstream_name, credential, key_version) VALUES (?, ?, ?, 1)', [userId, 'api', sealCredential(config.env.encryptionKey, userId, 'api', 'alice-key')]);
     for (const name of ['api', 'api_missing', 'other']) {
       tokens[name] = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/${name}`, scope: undefined });
     }
@@ -72,7 +70,9 @@ describeDb('rest upstream served by the gateway', () => {
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
   });
 
@@ -124,10 +124,10 @@ describeDb('rest upstream served by the gateway', () => {
     }
   });
 
-  it('links to /tokens when the user has no credential', async () => {
+  it('points to the admin app when no credential is stored', async () => {
     const response = await post({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'greet', arguments: {} } }, 'api_missing');
     expect(response.body.result.isError).toBe(true);
-    expect(response.body.result.content[0].text).toContain(`${issuer}/tokens`);
+    expect(response.body.result.content[0].text).toContain('Enter it in the admin app');
     expect(seen).toEqual([]);
   });
 

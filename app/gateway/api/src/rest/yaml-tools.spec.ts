@@ -95,7 +95,7 @@ describe('buildYamlTool', () => {
       },
     ]).tools![0]!;
   const context = (): RestToolContext => ({
-    upstream: { name: 'api', type: 'rest', url: base, auth: { type: 'api_key', header: 'X-Api-Key', mode: 'per_user' } } as Upstream,
+    upstream: { name: 'api', type: 'rest', url: base, auth: { type: 'api_key', header: 'X-Api-Key' } } as Upstream,
     credential: { name: 'X-Api-Key', value: 'k1' },
     signal: new AbortController().signal,
   });

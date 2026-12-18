@@ -43,7 +43,7 @@ describe('executeRestCall', () => {
   });
 
   const context = (signal = new AbortController().signal): RestToolContext => ({
-    upstream: { name: 'api', type: 'rest', url: base, auth: { type: 'bearer', mode: 'per_user' } } as Upstream,
+    upstream: { name: 'api', type: 'rest', url: base, auth: { type: 'bearer' } } as Upstream,
     credential: { name: 'Authorization', value: 'Bearer secret' },
     signal,
   });

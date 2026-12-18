@@ -59,14 +59,14 @@ An MCP gateway that lets ChatGPT custom connectors (OAuth only) reach Human's ow
 **Users**
 - Multiple users; only admins (`users.is_admin`) create them, in the admin web app in `app/ui/` (Symfony). Every user signs in to that app; the only difference is that plain users get no Users section and cannot create or manage users. The admin app's console creates admins (`bin/console app:admin:create`); the gateway CLI creates plain users only.
 - Login: username (an email address), password, TOTP. Lockout after 5 failed attempts.
-- Each user has an explicit list of allowed upstreams; default is none.
+- Every user owns their own upstreams (`upstreams.owner_id`) and uses only those; there are no grants. Upstream names are unique across all users.
 - Rate limit: 60 tool calls per minute per user.
 
 **Upstream credentials**
-- Per upstream, the credential is either shared or per user, and sent as `bearer` or `basic`.
-- Upstream list in the MariaDB table `upstreams`, managed in the admin web app. Shared secrets encrypted in that table. Per user secrets encrypted in MariaDB with a key from `.env`.
-- Users enter their own upstream tokens on a gateway page after login. A missing token returns a tool error linking to that page.
-- Authorization stays in the upstream: where a token's scope decides the allowed tools, the user's own token is sent and the gateway does not filter.
+- Each upstream has one credential, entered by its owner in the admin web app, and sent as `bearer`, `basic` or an API key header.
+- Upstream list in the MariaDB table `upstreams`, managed in the admin web app. Secrets encrypted in that table with a key from `.env`.
+- A missing credential returns a tool error telling the owner to enter it in the admin app.
+- Authorization stays in the upstream: where a token's scope decides the allowed tools, the owner's token is sent and the gateway does not filter.
 
 **Persistence and logging**
 - MariaDB for users, OAuth state and encrypted tokens.

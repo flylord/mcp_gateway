@@ -7,8 +7,7 @@
 - `app/gateway/api/src/config/`: env loading and validation, `UpstreamStore` and `upstreams` row parsing
 - `app/gateway/api/src/auth/`: password hashing (argon2id), TOTP, `LoginService`
 - `app/gateway/api/src/login/`: login page controller, HTML, CSRF, password change tickets
-- `app/gateway/api/src/tokens/`: My tokens page, web sessions, per user credential writes
-- `app/gateway/api/src/oauth/`: discovery, CIMD, authorize, grants, authorization codes, token endpoint, JWT, refresh tokens
+- `app/gateway/api/src/oauth/`: discovery, CIMD, authorize, owner check, authorization codes, token endpoint, JWT, refresh tokens
 - `app/gateway/api/test/support/`: `testConfig()` and `describeDb` for e2e specs
 - `app/gateway/api/src/rest/`: tool registry and MCP server for `type: rest` upstreams
 - `app/gateway/api/src/crypto/`: AES-256-GCM secret box

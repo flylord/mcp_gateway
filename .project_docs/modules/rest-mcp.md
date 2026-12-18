@@ -16,11 +16,10 @@ For an upstream with `type: rest` the gateway is the MCP server itself on `/mcp/
 
 ## Behavior
 
-- Same chain as proxied upstreams: `McpAuthGuard` (token, audience, grant), rate limit, credential lookup, missing credential reply linking to `/tokens`, audit row per tool call (`ok` or `http_<status>`).
+- Same chain as proxied upstreams: `McpAuthGuard` (token, audience, owner), rate limit, credential lookup, missing credential reply, audit row per tool call (`ok` or `http_<status>`).
 - POST only, no sessions; GET and DELETE return 405 with `Allow: POST`.
 - `tools/list` returns the registry definitions; `tools/call` passes arguments, the upstream and its credential header to the tool. A thrown error or an unknown tool becomes a tool result with `isError: true`.
 - The context `signal` aborts when the client connection closes.
-- The My tokens Check button answers "Check is not available for REST upstreams." for rest upstreams.
 
 ## OpenAPI tools
 
@@ -48,4 +47,4 @@ For an upstream with `type: rest` the gateway is the MCP server itself on `/mcp/
 - `app/gateway/api/src/rest/rest-tools.spec.ts`
 - `app/gateway/api/src/rest/rest-call.spec.ts`, `app/gateway/api/src/rest/openapi-tools.spec.ts`: local `node:http` fake REST server; fixture spec `app/gateway/api/test/fixtures/openapi-pets.yaml`.
 - `app/gateway/api/test/mcp-rest.e2e-spec.ts`: stub tool source through `overrideProvider(REST_TOOL_SOURCES)`.
-- `app/gateway/api/src/rest/yaml-tools.spec.ts`; `app/gateway/api/test/mcp-rest-yaml.e2e-spec.ts`: real YAML source, per user `api_key`, local fake REST server.
+- `app/gateway/api/src/rest/yaml-tools.spec.ts`; `app/gateway/api/test/mcp-rest-yaml.e2e-spec.ts`: real YAML source, `api_key` stored on the upstream, local fake REST server.

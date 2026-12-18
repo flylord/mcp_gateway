@@ -7,7 +7,7 @@ import { totpCode } from '../src/auth/totp.js';
 import { seal } from '../src/crypto/secret-box.js';
 import { createDataSource } from '../src/database/data-source.js';
 import { loadDatabaseEnv } from '../src/database/database-env.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers } from './support/test-config.js';
 
 const issuer = 'http://localhost:3010';
 const PASSWORD = 'a long new passphrase';
@@ -26,11 +26,13 @@ describeDb('ActivationLinks', () => {
 
   beforeEach(async () => {
     now = Date.now();
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await db?.destroy();
   });
 

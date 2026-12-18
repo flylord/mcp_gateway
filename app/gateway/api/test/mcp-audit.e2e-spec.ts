@@ -7,7 +7,7 @@ import { configureApp } from '../src/app-setup.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -26,9 +26,9 @@ describeDb('audit log', () => {
     process.env.TEST_AUDIT_BEARER = 'upstream-secret-token';
     server = await startFakeMcpServer({ sessions: false, requiredAuthorization: 'Bearer upstream-secret-token' });
     const config = await testConfig(issuer, [
-      { name: 'up', url: server.url, auth_mode: 'shared', secret: 'upstream-secret-token' },
+      { name: 'up', url: server.url, secret: 'upstream-secret-token' },
       { name: 'nocred', url: server.url },
-      { name: 'down', url: 'http://127.0.0.1:1/mcp', auth_mode: 'shared', secret: 'upstream-secret-token' },
+      { name: 'down', url: 'http://127.0.0.1:1/mcp', secret: 'upstream-secret-token' },
     ]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
@@ -36,17 +36,19 @@ describeDb('audit log', () => {
     await app.init();
     db = app.get(DataSource);
     await db.query('DELETE FROM audit_log');
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     await readyUser(admin, 'alice@example.com');
-    for (const name of ['up', 'nocred', 'down']) await admin.grant('alice@example.com', name);
+    for (const name of ['up', 'nocred', 'down']) await giveUpstream(db, 'alice@example.com', name);
     userId = (await db.query('SELECT id FROM users WHERE username = ?', ['alice@example.com']))[0].id;
     token = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/up`, scope: undefined });
   });
 
   afterAll(async () => {
     await db?.query('DELETE FROM audit_log');
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
     await server?.close();
   });

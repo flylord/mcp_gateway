@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
 import { AccessTokenVerifier, InvalidAccessToken } from '../src/oauth/access-tokens.js';
 import { AUTH_CODE_STORE, type AuthCodeStore } from '../src/oauth/auth-codes.js';
-import { describeDb, testConfig } from './support/test-config.js';
+import { describeDb, testConfig, resetUsers, giveUpstream, takeUpstream } from './support/test-config.js';
 import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
@@ -56,14 +56,16 @@ describeDb('POST /token', () => {
   });
 
   beforeEach(async () => {
-    await db.query('DELETE FROM users');
+    await resetUsers(db);
     await readyUser(admin, 'alice@example.com');
-    await admin.grant('alice@example.com', 'b2b');
+    await giveUpstream(db, 'alice@example.com', 'b2b');
     aliceId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
   });
 
   afterAll(async () => {
-    await db?.query('DELETE FROM users');
+    if (db) {
+      await resetUsers(db);
+    }
     await app?.close();
   });
 
@@ -119,7 +121,7 @@ describeDb('POST /token', () => {
 
   it('refuses refresh after the grant is removed or the user is disabled', async () => {
     const token = (await exchange(await code())).body.refresh_token;
-    await admin.revoke('alice@example.com', 'b2b');
+    await takeUpstream(db, 'b2b');
     expect((await refresh(token)).body.error).toBe('invalid_grant');
   });
 

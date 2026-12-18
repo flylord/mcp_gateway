@@ -65,7 +65,7 @@ final readonly class UserRepository {
                     (u.locked_until IS NOT NULL AND u.locked_until > NOW(3)) AS locked,
                     (u.password_hash IS NULL OR u.totp_secret IS NULL) AS pending,
                     NOT EXISTS (SELECT 1 FROM user_activations a WHERE a.user_id = u.id AND a.expires_at > UTC_TIMESTAMP(3)) AS link_expired,
-                    (SELECT GROUP_CONCAT(g.upstream_name ORDER BY g.upstream_name SEPARATOR \', \') FROM user_upstreams g WHERE g.user_id = u.id) AS upstreams
+                    (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR \', \') FROM upstreams s WHERE s.owner_id = u.id) AS upstreams
              FROM users u ORDER BY u.username',
         );
     }

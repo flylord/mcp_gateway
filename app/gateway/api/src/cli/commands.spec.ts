@@ -17,8 +17,6 @@ function fakeAdmin() {
     disable: fn(async (..._: unknown[]) => undefined),
     enable: fn(async (..._: unknown[]) => undefined),
     unlock: fn(async (..._: unknown[]) => undefined),
-    grant: fn(async (..._: unknown[]) => undefined),
-    revoke: fn(async (..._: unknown[]) => false),
     list: fn(async (..._: unknown[]) => [
       { username: 'alice', admin: true, disabled: false, locked: true, failedLogins: 5, upstreams: ['b2b'], createdAt: new Date('2026-01-02T03:04:05Z') },
     ]),
@@ -46,11 +44,9 @@ describe('runCommand', () => {
     }
   });
 
-  it('dispatches grant and revoke with upstream', async () => {
-    const { admin } = await run(['user:grant', 'alice', 'b2b']);
-    expect(admin.grant.calls).toContainEqual(['alice', 'b2b']);
-    const revoked = await run(['user:revoke', 'alice', 'b2b']);
-    expect(revoked.out).toContain('had no grant');
+  it('no longer offers grant and revoke', async () => {
+    await expect(run(['user:grant', 'alice', 'b2b'])).rejects.toThrow('Unknown command: user:grant');
+    await expect(run(['user:revoke', 'alice', 'b2b'])).rejects.toThrow('Unknown command: user:revoke');
   });
 
   it('revokes tokens for all or one user', async () => {
@@ -69,7 +65,7 @@ describe('runCommand', () => {
 
   it('rejects missing arguments and unknown commands', async () => {
     await expect(run(['user:create'])).rejects.toThrow('Usage: user:create <email>');
-    await expect(run(['user:grant', 'alice'])).rejects.toThrow('Usage: user:grant <username> <upstream>');
+    await expect(run(['user:disable'])).rejects.toThrow('Usage: user:disable <username>');
     await expect(run(['nope'])).rejects.toThrow('Unknown command: nope');
   });
 

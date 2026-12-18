@@ -46,7 +46,6 @@ export function activationDone(username: string): string {
   return layout(
     'Account ready',
     `<h1>Your account is ready</h1>
-<p>${escapeHtml(username)} can now sign in with the new password and the authenticator code.</p>
-<p><a href="/login">Sign in</a></p>`,
+<p>${escapeHtml(username)} can now sign in with the new password and the authenticator code.</p>`,
   );
 }

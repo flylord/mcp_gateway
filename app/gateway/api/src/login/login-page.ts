@@ -65,7 +65,7 @@ export function loginForm(options: { requestId: string; csrf: string; clientName
   const note =
     options.clientName !== undefined && options.upstream !== undefined
       ? `${escapeHtml(options.clientName)} asks for access to <strong>${escapeHtml(options.upstream)}</strong>.`
-      : 'Sign in to manage your upstream tokens.';
+      : 'Sign in to continue.';
   return layout(
     'Sign in',
     `<h1>Sign in</h1>

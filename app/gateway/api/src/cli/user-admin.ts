@@ -19,7 +19,7 @@ export interface UserSummary {
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const MAX_USERNAME = 64;
 
-/** Admin operations on users, upstream grants and tokens; used by the CLI. */
+/** Admin operations on users and tokens; used by the CLI. */
 export class UserAdmin {
   constructor(
     private readonly db: DataSource,
@@ -74,27 +74,13 @@ export class UserAdmin {
     await this.db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', [await this.userId(username)]);
   }
 
-  async grant(username: string, upstream: string): Promise<void> {
-    if ((await this.db.query('SELECT 1 FROM upstreams WHERE name = ?', [upstream])).length === 0) throw new Error(`Unknown upstream: ${upstream}`);
-    await this.db.query('INSERT IGNORE INTO user_upstreams (user_id, upstream_name) VALUES (?, ?)', [await this.userId(username), upstream]);
-  }
-
-  /** Returns false when the grant did not exist. */
-  async revoke(username: string, upstream: string): Promise<boolean> {
-    const result = await this.db.query('DELETE FROM user_upstreams WHERE user_id = ? AND upstream_name = ?', [
-      await this.userId(username),
-      upstream,
-    ]);
-    return result.affectedRows > 0;
-  }
-
   async list(): Promise<UserSummary[]> {
     const rows: { id: number; username: string; is_admin: number; disabled: number; locked: number; failed_logins: number; created_at: Date; upstreams: string | null }[] =
       await this.db.query(`
         SELECT u.id, u.username, u.is_admin, u.disabled, u.failed_logins, u.created_at,
                (u.locked_until IS NOT NULL AND u.locked_until > NOW(3)) AS locked,
-               GROUP_CONCAT(g.upstream_name ORDER BY g.upstream_name SEPARATOR ',') AS upstreams
-        FROM users u LEFT JOIN user_upstreams g ON g.user_id = u.id
+               GROUP_CONCAT(g.name ORDER BY g.name SEPARATOR ',') AS upstreams
+        FROM users u LEFT JOIN upstreams g ON g.owner_id = u.id
         GROUP BY u.id ORDER BY u.username`);
     return rows.map((row) => ({
       username: row.username,

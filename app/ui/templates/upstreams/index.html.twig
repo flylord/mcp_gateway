@@ -21,7 +21,7 @@
             <tr>
                 <td class="font-medium">{{ upstream.name }}</td>
                 <td><span class="badge-gray uppercase">{{ upstream.type }}</span></td>
-                <td class="text-muted">{{ upstream.auth_type }}, {{ upstream.auth_mode == 'shared' ? 'shared' : 'per user' }}</td>
+                <td class="text-muted">{{ upstream.auth_type }}{% if not upstream.has_secret %} <span class="badge-amber">No credential</span>{% endif %}</td>
                 <td>
                     <div class="flex items-center gap-3">
                         <code class="code-chip">{{ upstream.chatgpt_url }}</code>

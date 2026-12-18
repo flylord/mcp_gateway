@@ -1,10 +1,10 @@
 import { missingCredentialReply } from './missing-credential.js';
 
-const url = 'https://gw.example.com/tokens';
-const reply = (body: unknown) => missingCredentialReply('POST', Buffer.from(JSON.stringify(body)), 'b2b', url);
+const url = 'Enter it in the admin app';
+const reply = (body: unknown) => missingCredentialReply('POST', Buffer.from(JSON.stringify(body)), 'b2b');
 
 describe('missingCredentialReply', () => {
-  it('answers initialize so the connector can be added before a token exists', () => {
+  it('answers initialize so the connector can be added before a credential exists', () => {
     const r = reply({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'b2b' } } });
@@ -15,7 +15,7 @@ describe('missingCredentialReply', () => {
     expect(reply({ jsonrpc: '2.0', id: 'a', method: 'tools/list' }).body).toEqual({ jsonrpc: '2.0', id: 'a', result: { tools: [] } });
   });
 
-  it('answers tools/call with an isError result that links to the tokens page', () => {
+  it('answers tools/call with an isError result that points to the admin app', () => {
     const r = reply({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'echo' } });
     expect(r.body).toEqual({ jsonrpc: '2.0', id: 2, result: { isError: true, content: [{ type: 'text', text: expect.stringContaining(url) }] } });
   });
@@ -38,9 +38,9 @@ describe('missingCredentialReply', () => {
   });
 
   it('refuses GET and DELETE with 405 and a body that is not JSON RPC with 403', () => {
-    expect(missingCredentialReply('GET', undefined, 'b2b', url).status).toBe(405);
-    expect(missingCredentialReply('DELETE', undefined, 'b2b', url).status).toBe(405);
-    const bad = missingCredentialReply('POST', Buffer.from('nope'), 'b2b', url);
+    expect(missingCredentialReply('GET', undefined, 'b2b').status).toBe(405);
+    expect(missingCredentialReply('DELETE', undefined, 'b2b').status).toBe(405);
+    const bad = missingCredentialReply('POST', Buffer.from('nope'), 'b2b');
     expect(bad.status).toBe(403);
     expect(bad.body).toMatchObject({ error: 'missing_credential' });
   });

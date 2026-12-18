@@ -1,14 +1,12 @@
 import { parseYamlTools, type YamlToolConfig } from '../rest/yaml-tools.js';
 
 export type UpstreamAuthType = 'bearer' | 'basic' | 'api_key';
-export type UpstreamAuthMode = 'shared' | 'per_user';
 export type UpstreamType = 'mcp' | 'rest';
 
 /** `header` is the header name for type api_key. */
 export interface UpstreamAuth {
   type: UpstreamAuthType;
   header?: string;
-  mode: UpstreamAuthMode;
 }
 
 /** OpenAPI source of a rest upstream: spec URL or inline spec, allowed operationIds, optional description overrides. */
@@ -34,7 +32,6 @@ export interface UpstreamRow {
   url: string;
   auth_type: string;
   auth_header: string | null;
-  auth_mode: string;
   rest_config: string | object | null;
   updated_at: Date;
 }
@@ -124,7 +121,6 @@ export function parseUpstreamRow(row: UpstreamRow): Upstream {
   } else if (header !== undefined) {
     problems.push(`${at}: auth_header is only allowed with api_key`);
   }
-  if (row.auth_mode !== 'shared' && row.auth_mode !== 'per_user') problems.push(`${at}: auth_mode must be shared or per_user`);
 
   let rest: { openapi?: OpenApiConfig; tools?: YamlToolConfig[] } = {};
   if (row.rest_config !== null) {
@@ -148,7 +144,7 @@ export function parseUpstreamRow(row: UpstreamRow): Upstream {
     name: row.name,
     type: row.type as UpstreamType,
     url: row.url,
-    auth: { type: authType as UpstreamAuthType, ...(authType === 'api_key' && { header }), mode: row.auth_mode as UpstreamAuthMode },
+    auth: { type: authType as UpstreamAuthType, ...(authType === 'api_key' && { header }) },
     ...(rest.openapi && { openapi: rest.openapi }),
     ...(rest.tools && { tools: rest.tools }),
     updatedAt: row.updated_at,

@@ -10,12 +10,14 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 final class UpstreamTest extends WebTestCase {
     private KernelBrowser $client;
     private Db $db;
+    private int $bossId;
 
     protected function setUp(): void {
         $this->client = self::createClient();
         $this->db = new Db($this->client);
         $this->db->reset();
         $admin = $this->db->createUser('boss');
+        $this->bossId = $admin['id'];
         $this->db->login('boss', $admin['totp']);
     }
 
@@ -27,7 +29,7 @@ final class UpstreamTest extends WebTestCase {
 
     /** @param array<string, string> $over */
     private function createB2b(array $over = []): void {
-        $this->save('/upstreams/new', $over + ['name' => 'b2b', 'type' => 'mcp', 'url' => 'https://b2b.example.com/mcp', 'auth_type' => 'bearer', 'auth_mode' => 'shared', 'secret' => 'tok']);
+        $this->save('/upstreams/new', $over + ['name' => 'b2b', 'type' => 'mcp', 'url' => 'https://b2b.example.com/mcp', 'auth_type' => 'bearer', 'secret' => 'tok']);
     }
 
     /** @return array<string, mixed> */
@@ -35,14 +37,9 @@ final class UpstreamTest extends WebTestCase {
         return $this->db->connection()->fetchAssociative('SELECT * FROM upstreams WHERE name = ?', [$name]) ?: [];
     }
 
-    private function seedUserWithCredential(string $username, string $upstream): int {
-        $id = $this->db->createUser($username, admin: false)['id'];
-        $db = $this->db->connection();
-        $db->insert('user_upstreams', ['user_id' => $id, 'upstream_name' => $upstream]);
-        $db->insert('user_credentials', ['user_id' => $id, 'upstream_name' => $upstream, 'credential' => 'x', 'key_version' => 1]);
-        $db->insert('refresh_tokens', ['token_hash' => hash('sha256', (string) $id), 'family_id' => str_repeat('f', 36), 'user_id' => $id, 'client_id' => 'c', 'resource' => 'r', 'expires_at' => '2099-01-01']);
-
-        return $id;
+    private function seedForeign(string $name): void {
+        $id = $this->db->createUser('alice', admin: false)['id'];
+        $this->db->connection()->insert('upstreams', ['name' => $name, 'owner_id' => $id, 'type' => 'mcp', 'url' => 'https://x.example.com/mcp', 'auth_type' => 'bearer']);
     }
 
     public function testCreateStoresTheSealedSecretAndShowsTheChatGptUrl(): void {
@@ -59,34 +56,46 @@ final class UpstreamTest extends WebTestCase {
         self::assertSame([], $this->upstream('b2b'));
     }
 
-    public function testSwitchingToPerUserDropsTheSharedSecret(): void {
+    public function testCreateSetsTheSignedInUserAsOwner(): void {
         $this->createB2b();
-        $this->save('/upstreams/b2b/edit', ['auth_mode' => 'per_user', 'secret' => '']);
-        self::assertResponseRedirects('/upstreams');
-        self::assertNull($this->upstream('b2b')['secret']);
+        self::assertSame($this->bossId, (int) $this->upstream('b2b')['owner_id']);
     }
 
-    public function testSwitchingToSharedDeletesUserCredentials(): void {
-        $this->createB2b(['auth_mode' => 'per_user', 'secret' => '']);
-        $this->seedUserWithCredential('alice', 'b2b');
-        $this->save('/upstreams/b2b/edit', ['auth_mode' => 'shared', 'secret' => 'tok']);
-        self::assertResponseRedirects('/upstreams');
-        self::assertSame(0, (int) $this->db->connection()->fetchOne("SELECT COUNT(*) FROM user_credentials WHERE upstream_name = 'b2b'"));
+    public function testOthersServersAreNotListedAndAre404(): void {
+        $this->seedForeign('theirs');
+        $crawler = $this->client->request('GET', '/upstreams');
+        self::assertCount(0, $crawler->filter('td:contains("theirs")'));
+        $this->client->request('GET', '/upstreams/theirs/edit');
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('POST', '/upstreams/theirs/delete', ['_csrf_token' => 'x']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertNotSame([], $this->upstream('theirs'));
     }
 
-    public function testChangingAuthTypeDeletesUserCredentials(): void {
-        $this->createB2b(['auth_mode' => 'per_user', 'secret' => '']);
-        $this->seedUserWithCredential('alice', 'b2b');
-        $this->save('/upstreams/b2b/edit', ['auth_type' => 'basic']);
-        self::assertResponseRedirects('/upstreams');
-        self::assertSame(0, (int) $this->db->connection()->fetchOne("SELECT COUNT(*) FROM user_credentials WHERE upstream_name = 'b2b'"));
+    public function testANameUsedByAnotherUserIsTaken(): void {
+        $this->seedForeign('b2b');
+        $this->createB2b();
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('body', 'An MCP server with this name already exists.');
     }
 
-    public function testEditKeepsCredentialsWhenAuthIsUnchanged(): void {
-        $this->createB2b(['auth_mode' => 'per_user', 'secret' => '']);
-        $this->seedUserWithCredential('alice', 'b2b');
-        $this->save('/upstreams/b2b/edit', ['url' => 'https://b2b.example.com/v2/mcp']);
-        self::assertSame(1, (int) $this->db->connection()->fetchOne("SELECT COUNT(*) FROM user_credentials WHERE upstream_name = 'b2b'"));
+    public function testServerWithoutCredentialIsFlaggedAndNeedsOneOnEdit(): void {
+        $this->db->connection()->insert('upstreams', ['name' => 'old', 'owner_id' => $this->bossId, 'type' => 'mcp', 'url' => 'https://old.example.com/mcp', 'auth_type' => 'bearer']);
+        $this->client->request('GET', '/upstreams');
+        self::assertSelectorTextContains('body', 'No credential');
+        $this->save('/upstreams/old/edit', ['secret' => '']);
+        self::assertResponseStatusCodeSame(422);
+        $this->save('/upstreams/old/edit', ['secret' => 'tok']);
+        self::assertResponseRedirects('/upstreams');
+    }
+
+    public function testPlainUserManagesOwnServers(): void {
+        $user = $this->db->createUser('carol', admin: false);
+        $this->client->request('GET', '/logout');
+        $this->db->login('carol', $user['totp']);
+        $this->createB2b();
+        self::assertResponseRedirects('/upstreams');
+        self::assertSame($user['id'], (int) $this->upstream('b2b')['owner_id']);
     }
 
     public function testEverySaveMovesUpdatedAt(): void {
@@ -96,17 +105,14 @@ final class UpstreamTest extends WebTestCase {
         self::assertNotSame('2020-01-01 00:00:00.000', $this->upstream('b2b')['updated_at']);
     }
 
-    public function testDeleteRemovesGrantsAndRevokesTokens(): void {
+    public function testDeleteRemovesTheServer(): void {
         $this->createB2b();
-        $id = $this->seedUserWithCredential('alice', 'b2b');
         $crawler = $this->client->request('GET', '/upstreams/b2b/edit');
         $this->client->submit($crawler->selectButton('Delete')->form());
         self::assertResponseRedirects('/upstreams');
         self::assertSame([], $this->upstream('b2b'));
-        $db = $this->db->connection();
-        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM user_upstreams WHERE user_id = ?', [$id]));
-        self::assertSame(1, (int) $this->db->user('alice')['token_generation']);
-        self::assertNotNull($db->fetchOne('SELECT revoked_at FROM refresh_tokens WHERE user_id = ?', [$id]));
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('body', 'Deleted b2b.');
     }
 
     public function testUnknownUpstreamIs404(): void {

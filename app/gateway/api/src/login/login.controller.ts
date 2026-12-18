@@ -8,7 +8,6 @@ import { PendingAuthorizationNotFound } from '../oauth/pending-authorizations.js
 import { CSRF_COOKIE, LoginCsrf, readCookie } from './csrf.js';
 import { loginForm, messagePage, PASSWORD_TOGGLE_SCRIPT_SRC, passwordChangeForm } from './login-page.js';
 import { PasswordChangeTickets } from './password-change-tickets.js';
-import { sessionCookie, WebSessions } from '../tokens/web-sessions.js';
 
 type Form = Record<string, unknown>;
 
@@ -28,14 +27,12 @@ export class LoginController {
     @Inject(LoginService) private readonly logins: LoginService,
     @Inject(LoginCsrf) private readonly csrf: LoginCsrf,
     @Inject(PasswordChangeTickets) private readonly tickets: PasswordChangeTickets,
-    @Inject(WebSessions) private readonly sessions: WebSessions,
   ) {}
 
   @Get()
   show(@Query('request') requestId: unknown, @Req() req: Request, @Res() res: Response): void {
-    const standalone = requestId === undefined || requestId === '';
     const request = typeof requestId === 'string' ? this.authorization.pending(requestId) : undefined;
-    if (!standalone && request === undefined) {
+    if (request === undefined) {
       this.send(res, 400, messagePage('Sign in expired', EXPIRED));
       return;
     }
@@ -45,7 +42,7 @@ export class LoginController {
       const secure = this.config.env.issuer.startsWith('https:') ? '; Secure' : '';
       res.setHeader('Set-Cookie', `${CSRF_COOKIE}=${cookie}; Path=/login; HttpOnly; SameSite=Strict; Max-Age=1800${secure}`);
     }
-    this.send(res, 200, this.loginPage(standalone ? '' : (requestId as string), this.csrf.token(cookie)));
+    this.send(res, 200, this.loginPage(requestId as string, this.csrf.token(cookie)));
   }
 
   @Post()
@@ -56,7 +53,7 @@ export class LoginController {
       return;
     }
     const requestId = text(form, 'request');
-    if (requestId !== '' && this.authorization.pending(requestId) === undefined) {
+    if (this.authorization.pending(requestId) === undefined) {
       this.send(res, 400, messagePage('Sign in expired', EXPIRED));
       return;
     }
@@ -98,12 +95,6 @@ export class LoginController {
 
   private async finish(res: Response, requestId: string, user: { id: number; username: string }): Promise<void> {
     res.locals.connectionUser = user.id;
-    if (requestId === '') {
-      this.protect(res);
-      res.setHeader('Set-Cookie', sessionCookie(this.sessions.create(user), this.config.env.issuer.startsWith('https:')));
-      res.redirect(302, '/tokens');
-      return;
-    }
     let location: string;
     try {
       location = await this.authorization.complete(requestId, user);
@@ -118,7 +109,7 @@ export class LoginController {
   }
 
   private loginPage(requestId: string, csrf: string, username?: string, error?: string): string {
-    const request = requestId === '' ? undefined : this.authorization.pending(requestId);
+    const request = this.authorization.pending(requestId);
     return loginForm({ requestId, csrf, clientName: request && (request.clientName ?? request.clientId), upstream: request?.upstream, username, error });
   }
 

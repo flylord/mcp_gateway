@@ -52,35 +52,28 @@ final class UpstreamInput {
             }
         }
 
-        $mode = $value('auth_mode');
-        if (!in_array($mode, ['shared', 'per_user'], true)) {
-            $errors['auth_mode'] = 'Choose shared or per user.';
-        }
-
         $secret = null;
-        if ($mode === 'shared') {
-            $mustReplace = $current === null || $current['secret'] === null || $current['auth_type'] !== $authType;
-            if ($authType === 'basic') {
-                $user = $value('basic_user');
-                $password = (string) ($form['basic_password'] ?? '');
-                if (str_contains($user, ':')) {
-                    $errors['basic_user'] = 'The user name may not contain ":".';
-                } elseif ($user !== '' || $password !== '') {
-                    if ($user === '' || $password === '') {
-                        $errors['basic_password'] = 'Enter both user name and password.';
-                    } else {
-                        $secret = $user.':'.$password;
-                    }
-                } elseif ($mustReplace) {
-                    $errors['basic_password'] = 'Enter the user name and password.';
+        $mustReplace = $current === null || $current['secret'] === null || $current['auth_type'] !== $authType;
+        if ($authType === 'basic') {
+            $user = $value('basic_user');
+            $password = (string) ($form['basic_password'] ?? '');
+            if (str_contains($user, ':')) {
+                $errors['basic_user'] = 'The user name may not contain ":".';
+            } elseif ($user !== '' || $password !== '') {
+                if ($user === '' || $password === '') {
+                    $errors['basic_password'] = 'Enter both user name and password.';
+                } else {
+                    $secret = $user.':'.$password;
                 }
-            } else {
-                $plain = $value('secret');
-                if ($plain !== '') {
-                    $secret = $plain;
-                } elseif ($mustReplace) {
-                    $errors['secret'] = 'Enter the token.';
-                }
+            } elseif ($mustReplace) {
+                $errors['basic_password'] = 'Enter the user name and password.';
+            }
+        } else {
+            $plain = $value('secret');
+            if ($plain !== '') {
+                $secret = $plain;
+            } elseif ($mustReplace) {
+                $errors['secret'] = 'Enter the token.';
             }
         }
 
@@ -98,7 +91,6 @@ final class UpstreamInput {
             'url' => $url,
             'auth_type' => $authType,
             'auth_header' => $header,
-            'auth_mode' => $mode,
             'rest_config' => $restConfig,
         ], $secret);
     }

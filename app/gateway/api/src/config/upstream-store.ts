@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { parseUpstreamRow, type Upstream, type UpstreamRow } from './upstreams.js';
 
-const COLUMNS = 'name, type, url, auth_type, auth_header, auth_mode, rest_config, updated_at';
+const COLUMNS = 'name, type, url, auth_type, auth_header, rest_config, updated_at';
 
 /** Upstreams read from the upstreams table on every call; invalid rows are logged and skipped. */
 export class UpstreamStore {

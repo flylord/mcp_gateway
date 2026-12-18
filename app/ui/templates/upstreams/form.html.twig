@@ -30,28 +30,19 @@
         <input name="url" type="url" autocomplete="off" value="{{ values.url|default('') }}" required class="{{ input }}" placeholder="https://example.com/mcp">
         {{ f.error(errors, 'url') }}
     </label>
-    <div class="grid gap-4 sm:grid-cols-2">
-        <label class="label">Auth
-            <select name="auth_type" class="{{ input }}" data-auth-type>
-                {% for value, label in {bearer: 'Bearer token', basic: 'HTTP Basic', api_key: 'API key header'} %}
-                <option value="{{ value }}" {{ values.auth_type|default('bearer') == value ? 'selected' }}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            {{ f.error(errors, 'auth_type') }}
-        </label>
-        <label class="label">Credential
-            <select name="auth_mode" class="{{ input }}" data-auth-mode>
-                <option value="shared" {{ values.auth_mode|default('shared') == 'shared' ? 'selected' }}>Shared, entered here</option>
-                <option value="per_user" {{ values.auth_mode|default('') == 'per_user' ? 'selected' }}>Per user, each user enters their own</option>
-            </select>
-            {{ f.error(errors, 'auth_mode') }}
-        </label>
-    </div>
+    <label class="label">Auth
+        <select name="auth_type" class="{{ input }}" data-auth-type>
+            {% for value, label in {bearer: 'Bearer token', basic: 'HTTP Basic', api_key: 'API key header'} %}
+            <option value="{{ value }}" {{ values.auth_type|default('bearer') == value ? 'selected' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {{ f.error(errors, 'auth_type') }}
+    </label>
     <label class="label" data-show="api_key">Header name
         <input name="auth_header" value="{{ values.auth_header|default('') }}" class="{{ input }}" placeholder="X-Api-Key">
         {{ f.error(errors, 'auth_header') }}
     </label>
-    <div data-show="shared" class="space-y-5">
+    <div class="space-y-5">
         {% set keep = current and current.secret %}
         <label class="label" data-show="token">Token
             <input name="secret" type="password" autocomplete="new-password" class="{{ input }}" placeholder="{{ keep ? 'Leave empty to keep the stored token' }}">
@@ -78,7 +69,7 @@
     </div>
 </form>
 {% if current %}
-<form method="post" action="/upstreams/{{ current.name }}/delete" class="mt-6 max-w-3xl" onsubmit="return confirm('Delete {{ current.name }}? Every user loses access and is signed out.')">
+<form method="post" action="/upstreams/{{ current.name }}/delete" class="mt-6 max-w-3xl" onsubmit="return confirm('Delete {{ current.name }}? ChatGPT connectors to it stop working.')">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('upstream_delete') }}">
     <button type="submit" class="btn-danger">Delete</button>
 </form>
@@ -89,8 +80,7 @@
     const sync = () => {
         const type = form.querySelector('[data-type]').value;
         const auth = form.querySelector('[data-auth-type]').value;
-        const mode = form.querySelector('[data-auth-mode]').value;
-        const visible = { api_key: auth === 'api_key', shared: mode === 'shared', token: auth !== 'basic', basic: auth === 'basic', rest: type === 'rest' };
+        const visible = { api_key: auth === 'api_key', token: auth !== 'basic', basic: auth === 'basic', rest: type === 'rest' };
         form.querySelectorAll('[data-show]').forEach((el) => { el.hidden = !visible[el.dataset.show]; });
     };
     form.addEventListener('change', sync);
