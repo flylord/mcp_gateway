@@ -7,6 +7,7 @@ Separate Symfony web app where admins manage upstreams (MCP servers and REST API
 Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standalone binary (`bin/tailwind`, `assets/app.css` to `public/build/app.css`), PHP 8.4. Versions: [../tech-stack.md](../tech-stack.md).
 
 ## Key files
+- `app/ui/src/Command/PruneLogsCommand.php`: console command `app:logs:prune`, deletes `connection_log` rows older than 30 days (`ConnectionLogService::KEEP_DAYS`, compared with `UTC_TIMESTAMP(3)`) and prints how many. Run it daily from cron: `15 3 * * * cd <app dir>/app/ui && php8.4 bin/console app:logs:prune`.
 - `app/ui/src/Controller/`: `SecurityController` (login, logout, password), `UpstreamController`, `UserController`, `HomeController` (`/` redirects to `/login`).
 - `app/ui/src/Command/CreateAdminCommand.php`: console command `app:admin:create <email> [--password=...]`, asks for the password twice (hidden) unless `--password` is given, creates an admin through `UserService::createWithSecrets()` with that password and no forced change, and prints the TOTP URI with a terminal QR code (`UserService::terminalQr()`).
 - `app/ui/src/Security/`: `AdminAuthenticator`, `AdminUser`, `AdminUserProvider`, `LoginEntryPoint`, `MustChangePasswordSubscriber`, `PasswordHasher`.

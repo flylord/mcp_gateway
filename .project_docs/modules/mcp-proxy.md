@@ -28,7 +28,7 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstr
 
 ## Connection log
 - `app/gateway/api/src/connection-log.ts`: `createConnectionLog(store)` is the Express middleware registered in `configureApp`. It prints the `[Connection]` pm2 line as before and, for `/mcp/<name>` and `/.well-known/oauth-protected-resource/mcp/<name>`, hands the same fields to `ConnectionLogStore.record()` without awaiting. The upstream name is stored lowercased. A 404 answer (unknown upstream) stores nothing.
-- `app/gateway/api/src/connection-log-store.ts`: inserts one `connection_log` row; a failed insert is logged as `Connection log insert failed: <message>`, never thrown. While 100 inserts are pending (database slow or down) further rows are dropped, with one `Connection log insert skipped` line per episode. `prune(days)` backs `pnpm logs:prune`.
+- `app/gateway/api/src/connection-log-store.ts`: inserts one `connection_log` row; a failed insert is logged as `Connection log insert failed: <message>`, never thrown. While 100 inserts are pending (database slow or down) further rows are dropped, with one `Connection log insert skipped` line per episode. Old rows are deleted by the admin app (`app:logs:prune`, see [admin-ui.md](admin-ui.md)).
 - `McpProxy.forward` returns `reason` for `unreachable` (innermost error cause message or code, from `upstreamErrorReason` in `src/mcp/upstream-error.ts`, URL credentials removed, at most 255 characters) and `timeout` (`No response headers within <ms> ms`). `McpController` puts it in `res.locals.connectionError`, stored as `error`.
 - Never stored: bodies, arguments, headers, query strings, tokens.
 

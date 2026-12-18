@@ -11,6 +11,8 @@ final readonly class ConnectionLogService {
 
     public const int MAX_PAGE = 10000;
 
+    public const int KEEP_DAYS = 30;
+
     public function __construct(private ConnectionLogRepository $logs) {
     }
 
@@ -20,5 +22,9 @@ final readonly class ConnectionLogService {
         $rows = $this->logs->newest($upstream, $problemsOnly, self::PAGE_SIZE + 1, ($page - 1) * self::PAGE_SIZE);
 
         return ['rows' => array_slice($rows, 0, self::PAGE_SIZE), 'has_more' => count($rows) > self::PAGE_SIZE];
+    }
+
+    public function prune(): int {
+        return $this->logs->deleteOlderThan(self::KEEP_DAYS);
     }
 }

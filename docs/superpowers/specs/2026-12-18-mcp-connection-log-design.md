@@ -26,7 +26,7 @@ Human needs to debug why a connection between the gateway and an MCP server fail
 - `connection-log.ts` keeps its pm2 line unchanged. On close, for the two route kinds above, it hands the same fields to a `ConnectionLogStore` that inserts in the background and logs a failed insert, never throws. The GET "started" line is not stored; the close row covers it.
 - `McpProxy.forward` returns the error reason for `unreachable` and `timeout`; the controller puts it in `res.locals.connectionError`, cut to 255 characters and stripped of the upstream URL's credentials.
 - Admin app: `UpstreamController` gets `/upstreams/{name}/logs`, with the same ownership check as Edit. Newest first, 50 per page, a "Problems only" filter (result set or status 400 and above). Columns: time, method, RPC, status, result, error, user, IP, duration.
-- Cleanup: gateway CLI command `pnpm cli logs:prune` deletes rows older than 30 days; Human adds it to cron.
+- Cleanup: admin app console command `app:logs:prune` deletes rows older than 30 days; Human adds it to cron.
 
 ## Left to the builder
 - Exact Tailwind layout of the Logs page, following `upstreams/index.html.twig`.

@@ -1,13 +1,12 @@
 import { ConnectionLogStore, type ConnectionEntry } from './connection-log-store.js';
 
-function fakeDb(fail?: Error, result: unknown = undefined) {
+function fakeDb(fail?: Error) {
   const calls: [string, unknown[]][] = [];
   return {
     calls,
     query: async (sql: string, params: unknown[]) => {
       calls.push([sql, params]);
       if (fail) throw fail;
-      return result;
     },
   };
 }
@@ -31,12 +30,6 @@ describe('ConnectionLogStore', () => {
     const store = new ConnectionLogStore(fakeDb(new Error('db down')), { error: (m: string) => void errors.push(m) });
     await expect(store.record(entry)).resolves.toBeUndefined();
     expect(errors).toEqual(['Connection log insert failed: db down']);
-  });
-
-  it('prunes rows older than the given days', async () => {
-    const db = fakeDb(undefined, { affectedRows: 4 });
-    expect(await new ConnectionLogStore(db).prune(30)).toBe(4);
-    expect(db.calls[0]).toEqual(['DELETE FROM connection_log WHERE created_at < NOW(3) - INTERVAL ? DAY', [30]]);
   });
 
   it('drops rows while too many inserts are pending', async () => {

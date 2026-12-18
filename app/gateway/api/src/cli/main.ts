@@ -1,6 +1,5 @@
 import { loadConfig } from '../config/load-config.js';
 import { createDataSource } from '../database/data-source.js';
-import { ConnectionLogStore } from '../connection-log-store.js';
 import { runCommand } from './commands.js';
 import { UserAdmin } from './user-admin.js';
 
@@ -13,7 +12,7 @@ try {
       encryptionKey: config.env.encryptionKey,
       issuer: config.env.issuer,
     });
-    await runCommand(admin, process.argv.slice(2), { out: (line) => console.log(line) }, new ConnectionLogStore(db));
+    await runCommand(admin, process.argv.slice(2), { out: (line) => console.log(line) });
   } finally {
     await db.destroy();
   }

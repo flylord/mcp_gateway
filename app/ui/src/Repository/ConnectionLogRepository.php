@@ -10,6 +10,10 @@ final readonly class ConnectionLogRepository {
     public function __construct(private Connection $db) {
     }
 
+    public function deleteOlderThan(int $days): int {
+        return (int) $this->db->executeStatement('DELETE FROM connection_log WHERE created_at < UTC_TIMESTAMP(3) - INTERVAL ? DAY', [$days]);
+    }
+
     public function deleteFor(string $upstream): void {
         $this->db->delete('connection_log', ['upstream' => $upstream]);
     }

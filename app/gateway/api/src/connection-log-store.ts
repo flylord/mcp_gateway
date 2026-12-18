@@ -50,9 +50,4 @@ export class ConnectionLogStore {
       this.pending--;
     }
   }
-
-  async prune(days: number): Promise<number> {
-    const result = (await this.db.query('DELETE FROM connection_log WHERE created_at < NOW(3) - INTERVAL ? DAY', [days])) as { affectedRows?: number } | undefined;
-    return result?.affectedRows ?? 0;
-  }
 }
