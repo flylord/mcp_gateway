@@ -1,12 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import type { DataSource } from 'typeorm';
-import { verifyPassword } from '../src/auth/password.js';
-import { base32Decode } from '../src/auth/totp.js';
 import { UserAdmin } from '../src/cli/user-admin.js';
-import { open } from '../src/crypto/secret-box.js';
 import { loadDatabaseEnv } from '../src/database/database-env.js';
 import { createDataSource } from '../src/database/data-source.js';
 import { migrateTestDatabase } from './support/schema.js';
+import { readyUser } from './support/ready-user.js';
 
 const testDatabase = process.env.DATABASE_TEST_URL;
 const describeDb = testDatabase ? describe : describe.skip;
@@ -48,27 +46,16 @@ describeDb('UserAdmin on MariaDB', () => {
     await db.destroy();
   });
 
-  it('creates a user with an argon2id password and an encrypted TOTP secret', async () => {
-    const created = await admin.createUser('alice@example.com');
-    const row = await user('alice@example.com');
-    expect(await verifyPassword(row.password_hash, created.password)).toBe(true);
-    const secret = new URL(created.totpUri).searchParams.get('secret')!;
-    expect(open(key, row.totp_secret).equals(base32Decode(secret))).toBe(true);
-    await expect(admin.createUser('alice@example.com')).rejects.toThrow('already exists');
-  });
-
-  it('stores a chosen password as permanent and lowercases the email', async () => {
-    const created = await admin.createUser(' Alice@Example.com ', 'a long secret pass');
+  it('creates a user awaiting activation and returns a link', async () => {
+    const created = await admin.createUser(' Alice@Example.com ');
     expect(created.username).toBe('alice@example.com');
+    expect(created.link).toMatch(/^https:\/\/gw\.example\.com\/activate\/[A-Za-z0-9_-]{43}$/);
     const row = await user('alice@example.com');
-    expect(await verifyPassword(row.password_hash, 'a long secret pass')).toBe(true);
-    expect(Number(row.must_change_password)).toBe(0);
-    await expect(admin.createUser('bob@example.com', 'short12')).rejects.toThrow('at least 8 characters');
-  });
-
-  it('marks a generated password as temporary', async () => {
-    await admin.createUser('alice@example.com');
-    expect(Number((await user('alice@example.com')).must_change_password)).toBe(1);
+    expect(row.password_hash).toBeNull();
+    expect(row.totp_secret).toBeNull();
+    const [link] = await db.query('SELECT user_id FROM user_activations');
+    expect(link.user_id).toBe(row.id);
+    await expect(admin.createUser('alice@example.com')).rejects.toThrow('already exists');
   });
 
   it('rejects invalid usernames and unknown users', async () => {
@@ -76,20 +63,23 @@ describeDb('UserAdmin on MariaDB', () => {
     await expect(admin.unlock('nobody')).rejects.toThrow('User not found: nobody');
   });
 
-  it('resets password and TOTP', async () => {
-    const created = await admin.createUser('alice@example.com');
-    const before = await user('alice@example.com');
-    const password = await admin.resetPassword('alice@example.com');
-    const uri = await admin.resetTotp('alice@example.com');
-    const after = await user('alice@example.com');
-    expect(password).not.toBe(created.password);
-    expect(await verifyPassword(after.password_hash, password)).toBe(true);
-    expect(uri).not.toBe(created.totpUri);
-    expect(after.totp_secret.equals(before.totp_secret)).toBe(false);
+  it('reset password and TOTP clear the column, revoke tokens and issue a new link', async () => {
+    await readyUser(admin, 'alice@example.com', 'a long secret pass');
+    const { id } = await user('alice@example.com');
+    await seedRefreshToken(id, 'r');
+    const first = await admin.resetPassword('alice@example.com');
+    expect((await user('alice@example.com')).password_hash).toBeNull();
+    expect((await user('alice@example.com')).totp_secret).not.toBeNull();
+    const [token] = await db.query('SELECT revoked_at FROM refresh_tokens');
+    expect(token.revoked_at).not.toBeNull();
+    const second = await admin.resetTotp('alice@example.com');
+    expect((await user('alice@example.com')).totp_secret).toBeNull();
+    expect(second).not.toBe(first);
+    expect(await db.query('SELECT user_id FROM user_activations')).toHaveLength(1);
   });
 
   it('unlocks a locked user', async () => {
-    await admin.createUser('alice@example.com');
+    await readyUser(admin, 'alice@example.com');
     await db.query("UPDATE users SET failed_logins = 5, locked_until = NOW(3) + INTERVAL 1 HOUR WHERE username = 'alice@example.com'");
     await admin.unlock('alice@example.com');
     const row = await user('alice@example.com');
@@ -98,7 +88,7 @@ describeDb('UserAdmin on MariaDB', () => {
   });
 
   it('disables and enables a user, revoking tokens on disable', async () => {
-    await admin.createUser('alice@example.com');
+    await readyUser(admin, 'alice@example.com');
     const { id } = await user('alice@example.com');
     await seedRefreshToken(id, 'a');
     await admin.disable('alice@example.com');

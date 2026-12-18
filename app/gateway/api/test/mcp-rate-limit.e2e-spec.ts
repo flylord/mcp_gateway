@@ -8,6 +8,7 @@ import { UserAdmin } from '../src/cli/user-admin.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
 import { describeDb, testConfig } from './support/test-config.js';
+import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
 const accept = 'application/json, text/event-stream';
@@ -31,7 +32,7 @@ describeDb('tool call rate limit', () => {
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: config.env.encryptionKey, issuer });
     for (const name of ['alice@example.com', 'bob@example.com']) {
-      await admin.createUser(name);
+      await readyUser(admin, name);
       await admin.grant(name, 'up');
       const userId = (await db.query('SELECT id FROM users WHERE username = ?', [name]))[0].id;
       tokens[name] = await app.get(AccessTokenIssuer).issue({ userId, clientId: 'https://chatgpt.com/c', resource: `${issuer}/mcp/up`, scope: undefined });

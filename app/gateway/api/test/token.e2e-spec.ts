@@ -8,6 +8,7 @@ import { UserAdmin } from '../src/cli/user-admin.js';
 import { AccessTokenVerifier, InvalidAccessToken } from '../src/oauth/access-tokens.js';
 import { AUTH_CODE_STORE, type AuthCodeStore } from '../src/oauth/auth-codes.js';
 import { describeDb, testConfig } from './support/test-config.js';
+import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
 const resource = `${issuer}/mcp/b2b`;
@@ -56,7 +57,7 @@ describeDb('POST /token', () => {
 
   beforeEach(async () => {
     await db.query('DELETE FROM users');
-    await admin.createUser('alice@example.com');
+    await readyUser(admin, 'alice@example.com');
     await admin.grant('alice@example.com', 'b2b');
     aliceId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
   });

@@ -9,6 +9,7 @@ import { UPSTREAM_AUTHORIZATION } from '../src/mcp/upstream-authorization.js';
 import { AccessTokenIssuer } from '../src/oauth/access-tokens.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
 import { describeDb, testConfig } from './support/test-config.js';
+import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
 const accept = 'application/json, text/event-stream';
@@ -42,7 +43,7 @@ describeDb('known upstream quirks through the proxy', () => {
     db = app.get(DataSource);
     await db.query('DELETE FROM users');
     const admin = new UserAdmin(db, { encryptionKey: Buffer.alloc(32), issuer });
-    await admin.createUser('alice@example.com');
+    await readyUser(admin, 'alice@example.com');
     for (const name of names) await admin.grant('alice@example.com', name);
     const userId = (await db.query("SELECT id FROM users WHERE username = 'alice@example.com'"))[0].id;
     const tokens: Record<string, string> = {};

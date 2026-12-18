@@ -39,6 +39,11 @@ Moves the upstream list into the database. Deletes all rows of `user_upstreams` 
 - `users.is_admin` (tinyint, default 0): only admins can sign in to the admin app ([modules/admin-ui.md](modules/admin-ui.md)).
 - Foreign keys `user_upstreams.upstream_name` and `user_credentials.upstream_name` reference `upstreams.name` with ON DELETE CASCADE, so deleting an upstream drops its grants and stored credentials.
 
+## Admin app migration `Version20261218000000`
+
+- `users.password_hash` becomes nullable. NULL `password_hash` or NULL `totp_secret` means the user is awaiting activation and cannot sign in.
+- `user_activations`: user_id (PK, FK to `users`, cascade), token_hash (char 64, unique), pending_totp (varbinary, nullable, sealed), expires_at, created_at. See [modules/activation.md](modules/activation.md).
+
 ## Writers
 
 The gateway API and the admin app in `app/ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, `user_upstreams`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.

@@ -32,6 +32,13 @@ final class LoginTest extends WebTestCase {
         self::assertSame(1, (int) $this->db->user('alice')['failed_logins']);
     }
 
+    public function testAdminAwaitingActivationIsRejectedWithoutAnError(): void {
+        $admin = $this->db->createUser('boss', extra: ['password_hash' => null]);
+        $this->db->login('boss', $admin['totp']);
+        self::assertResponseRedirects('/login');
+        self::assertSame(0, (int) $this->db->user('boss')['failed_logins']);
+    }
+
     public function testWrongCodeIsRejected(): void {
         $this->db->createUser('boss');
         $this->db->login('boss', Totp::generateSecret());

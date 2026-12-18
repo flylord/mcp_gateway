@@ -63,6 +63,8 @@ final readonly class UserRepository {
         return $this->db->fetchAllAssociative(
             'SELECT u.id, u.username, u.is_admin, u.disabled, u.must_change_password, u.failed_logins,
                     (u.locked_until IS NOT NULL AND u.locked_until > NOW(3)) AS locked,
+                    (u.password_hash IS NULL OR u.totp_secret IS NULL) AS pending,
+                    NOT EXISTS (SELECT 1 FROM user_activations a WHERE a.user_id = u.id AND a.expires_at > UTC_TIMESTAMP(3)) AS link_expired,
                     (SELECT GROUP_CONCAT(g.upstream_name ORDER BY g.upstream_name SEPARATOR \', \') FROM user_upstreams g WHERE g.user_id = u.id) AS upstreams
              FROM users u ORDER BY u.username',
         );
@@ -89,6 +91,20 @@ final readonly class UserRepository {
         ]);
 
         return (int) $this->db->lastInsertId();
+    }
+
+    public function insertPending(string $username, bool $admin): int {
+        $this->db->insert('users', ['username' => $username, 'password_hash' => null, 'totp_secret' => null, 'must_change_password' => 0, 'is_admin' => (int) $admin]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function clearPassword(int $id): void {
+        $this->db->executeStatement('UPDATE users SET password_hash = NULL, must_change_password = 0, failed_logins = 0, locked_until = NULL WHERE id = ?', [$id]);
+    }
+
+    public function clearTotp(int $id): void {
+        $this->db->executeStatement('UPDATE users SET totp_secret = NULL WHERE id = ?', [$id]);
     }
 
     public function setTemporaryPassword(int $id, string $passwordHash): void {

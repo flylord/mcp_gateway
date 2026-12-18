@@ -4,6 +4,7 @@ import type { GatewayConfig } from "./config/load-config.js";
 import { UpstreamStore } from "./config/upstream-store.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { ActivationController } from "./login/activation.controller.js";
 import { LoginController } from "./login/login.controller.js";
 import { loginProviders } from "./login/login.provider.js";
 import { McpController } from "./mcp/mcp.controller.js";
@@ -29,6 +30,7 @@ export class AppModule {
         DiscoveryController,
         McpController,
         LoginController,
+        ActivationController,
         TokenController,
         TokensController,
       ],

@@ -17,6 +17,7 @@ Current state: skeleton. One NestJS API with a health endpoint, the TypeORM data
 - [modules/oauth-cimd.md](modules/oauth-cimd.md): CIMD client_id allowlist, metadata fetch, cache and `redirect_uri` check
 - [modules/oauth-authorize.md](modules/oauth-authorize.md): `/authorize`, pending requests, grants, authorization codes
 - [modules/login.md](modules/login.md): `/login` page, CSRF, lockout, password change
+- [modules/activation.md](modules/activation.md): one time activation links, `/activate/<token>` page where users set password and TOTP
 - [modules/tokens.md](modules/tokens.md): My tokens page, web session, per user credential storage
 - [modules/oauth-token.md](modules/oauth-token.md): `/token`, access JWT, refresh rotation, access token verifier
 - [modules/mcp-access.md](modules/mcp-access.md): token, audience and grant check on `/mcp/<name>`

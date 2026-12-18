@@ -11,6 +11,7 @@ import { GATEWAY_CONFIG } from '../src/config/gateway-config.token.js';
 import type { GatewayConfig } from '../src/config/load-config.js';
 import { CLIENT_METADATA_FETCHER } from '../src/oauth/client-metadata.provider.js';
 import { describeDb, testConfig } from './support/test-config.js';
+import { readyUser } from './support/ready-user.js';
 
 const issuer = 'http://localhost:3010';
 const clientId = 'https://chatgpt.com/oauth/abc/client.json';
@@ -64,7 +65,7 @@ describeDb('login page', () => {
   });
 
   async function createUser(username: string, options: { grant?: boolean; changed?: boolean } = {}) {
-    const created = await admin.createUser(username);
+    const created = await readyUser(admin, username);
     if (options.grant !== false) await admin.grant(username, 'b2b');
     if (options.changed !== false) await db.query('UPDATE users SET must_change_password = 0 WHERE username = ?', [username]);
     const secret = base32Decode(new URL(created.totpUri).searchParams.get('secret')!);
@@ -198,9 +199,12 @@ describeDb('login page', () => {
     expect(reused.status).toBe(400);
   });
 
-  it('flags the password for change again after an admin reset', async () => {
-    await createUser('alice@example.com');
+  it('refuses the old password after an admin reset', async () => {
+    const alice = await createUser('alice@example.com');
     await admin.resetPassword('alice@example.com');
-    expect((await user('alice@example.com')).must_change_password).toBe(1);
+    expect((await user('alice@example.com')).password_hash).toBeNull();
+    const { agent, requestId, csrf } = await openLogin();
+    const res = await agent.post('/login').type('form').send({ request: requestId, csrf, username: 'alice@example.com', password: alice.password, totp: alice.totp() });
+    expect(res.status).toBe(401);
   });
 });

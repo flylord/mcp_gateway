@@ -9,6 +9,7 @@ import type { GatewayConfig } from '../src/config/load-config.js';
 import { openCredential } from '../src/crypto/credential-box.js';
 import { type FakeMcpServer, startFakeMcpServer } from './fake-mcp/fake-mcp-server.js';
 import { describeDb, testConfig } from './support/test-config.js';
+import { readyUser } from './support/ready-user.js';
 
 const issuer = 'http://localhost:3010';
 const NEW_PASSWORD = 'a new long passphrase';
@@ -53,7 +54,7 @@ describeDb('my tokens page', () => {
   });
 
   async function createUser(username: string, changed = true) {
-    const created = await admin.createUser(username);
+    const created = await readyUser(admin, username);
     for (const name of ['b2b', 'djia', 'shared', 'keyed']) await admin.grant(username, name);
     if (changed) await db.query('UPDATE users SET must_change_password = 0 WHERE username = ?', [username]);
     const secret = base32Decode(new URL(created.totpUri).searchParams.get('secret')!);

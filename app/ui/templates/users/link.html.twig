@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+{% block title %}Activation link for {{ username }}{% endblock %}
+{% block body %}
+<div class="mx-auto max-w-xl space-y-5 card p-8">
+    <h1 class="text-2xl font-bold tracking-tight">{{ heading }} {{ username }}</h1>
+    <p class="rounded-lg border border-[#d9b46a] bg-[#f5dfb0] px-4 py-3 text-[#713f12]">Send this link to {{ username }}. It works once and expires in {{ hours }} hours. It is shown only now; if it gets lost, make a new one from the user list.</p>
+    <div>Activation link:
+        <code data-activation-link class="mt-1 block break-all rounded bg-[#f2f2f7] border border-[#c7c7cc] px-3 py-2 font-mono">{{ link }}</code>
+        <button type="button" data-copy="{{ link }}" class="btn-secondary btn-sm mt-2">Copy</button>
+    </div>
+    <p class="text-muted">On that page {{ username }} chooses a password and scans an authenticator QR code. You never see either.</p>
+    <a href="/users" class="btn-primary">Done</a>
+</div>
+{% endblock %}

@@ -12,7 +12,7 @@ export type LoginResult = { ok: true; user: { id: number; username: string }; mu
 interface UserRow {
   id: number;
   username: string;
-  password_hash: string;
+  password_hash: string | null;
   must_change_password: number;
   totp_secret: Buffer | null;
   disabled: number;
@@ -39,7 +39,7 @@ export class LoginService {
       [username],
     );
     const row = rows[0];
-    if (row === undefined) {
+    if (row === undefined || row.password_hash === null) {
       await verifyPassword(await this.dummyHash, password);
       return { ok: false };
     }
@@ -72,8 +72,8 @@ export class LoginService {
   async changePassword(userId: number, newPassword: string, confirmation: string): Promise<string | undefined> {
     if (newPassword.length < MIN_PASSWORD_LENGTH) return `The new password must have at least ${MIN_PASSWORD_LENGTH} characters.`;
     if (newPassword !== confirmation) return 'The two passwords do not match.';
-    const rows: { password_hash: string }[] = await this.db.query('SELECT password_hash FROM users WHERE id = ?', [userId]);
-    if (rows[0] === undefined) return 'User not found.';
+    const rows: { password_hash: string | null }[] = await this.db.query('SELECT password_hash FROM users WHERE id = ?', [userId]);
+    if (rows[0] === undefined || rows[0].password_hash === null) return 'User not found.';
     if (await verifyPassword(rows[0].password_hash, newPassword)) return 'The new password must differ from the temporary one.';
     await this.db.query('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [await hashPassword(newPassword), userId]);
     return undefined;

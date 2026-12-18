@@ -11,9 +11,9 @@ function fn<A extends unknown[], R>(impl: (...args: A) => R) {
 
 function fakeAdmin() {
   return {
-    createUser: fn(async (..._: unknown[]) => ({ username: 'alice@example.com', password: 'pw', totpUri: 'otpauth://x' })),
-    resetPassword: fn(async (..._: unknown[]) => 'pw2'),
-    resetTotp: fn(async (..._: unknown[]) => 'otpauth://y'),
+    createUser: fn(async (..._: unknown[]) => ({ username: 'alice@example.com', link: 'https://gw/activate/a' })),
+    resetPassword: fn(async (..._: unknown[]) => 'https://gw/activate/b'),
+    resetTotp: fn(async (..._: unknown[]) => 'https://gw/activate/c'),
     disable: fn(async (..._: unknown[]) => undefined),
     enable: fn(async (..._: unknown[]) => undefined),
     unlock: fn(async (..._: unknown[]) => undefined),
@@ -26,26 +26,24 @@ function fakeAdmin() {
   };
 }
 
-async function run(args: string[], answers: string[] = []) {
+async function run(args: string[]) {
   const admin = fakeAdmin();
   const lines: string[] = [];
-  const askSecret = async (): Promise<string> => answers.shift() ?? '';
-  await runCommand(admin as unknown as UserAdmin, args, { out: (line) => lines.push(line), askSecret });
+  await runCommand(admin as unknown as UserAdmin, args, { out: (line) => lines.push(line) });
   return { admin, out: lines.join('\n') };
 }
 
 describe('runCommand', () => {
-  it('asks for the password twice and prints the TOTP URI and QR code, never the password', async () => {
-    const secret = 'a long secret pass';
-    const { admin, out } = await run(['user:create', 'alice@example.com'], [secret, secret]);
-    expect(admin.createUser.calls).toContainEqual(['alice@example.com', secret]);
-    expect(out).not.toContain(secret);
-    expect(out).toContain('otpauth://x');
-    expect(out).toContain('▀');
-  });
-
-  it('stops when the repeated password differs', async () => {
-    await expect(run(['user:create', 'alice@example.com'], ['a long secret pass', 'another one here'])).rejects.toThrow('do not match');
+  it('create, reset password and reset totp print an activation link and no secret', async () => {
+    const created = await run(['user:create', 'alice@example.com']);
+    expect(created.admin.createUser.calls).toContainEqual(['alice@example.com']);
+    expect(created.out).toContain('Activation link (valid 72 hours): https://gw/activate/a');
+    expect((await run(['user:reset-password', 'alice@example.com'])).out).toContain('Activation link (valid 72 hours): https://gw/activate/b');
+    expect((await run(['user:reset-totp', 'alice@example.com'])).out).toContain('Activation link (valid 72 hours): https://gw/activate/c');
+    for (const out of [created.out]) {
+      expect(out).not.toContain('otpauth://');
+      expect(out).not.toContain('▀');
+    }
   });
 
   it('dispatches grant and revoke with upstream', async () => {

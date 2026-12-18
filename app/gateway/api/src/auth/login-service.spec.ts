@@ -29,3 +29,16 @@ describe('LoginService with a TOTP secret sealed under another key', () => {
     expect(errors[0]).not.toContain('\n');
   });
 });
+
+describe('LoginService for a user awaiting activation', () => {
+  it('authenticate refuses a user with NULL password_hash and counts no failure', async () => {
+    const row = { id: 4, username: 'new@example.com', password_hash: null, must_change_password: 0, totp_secret: null, disabled: 0, locked: 0 };
+    const queries: string[] = [];
+    const db = { query: async (sql: string) => (queries.push(sql), sql.trim().startsWith('SELECT') ? [row] : []) } as unknown as DataSource;
+    const service = new LoginService(db, { encryptionKey: randomBytes(32), lockMinutes: 15 });
+
+    await expect(service.authenticate(row.username, '', '123456')).resolves.toEqual({ ok: false });
+
+    expect(queries.filter((q) => q.includes('failed_logins'))).toHaveLength(0);
+  });
+});

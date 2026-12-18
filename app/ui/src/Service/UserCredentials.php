@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-/** Secrets shown to the admin once, right after they are made. */
+/** Secrets printed once in the terminal of the admin who created their own account. */
 final readonly class UserCredentials {
     public function __construct(
         public string $username,
         public ?string $password,
-        public ?string $totpUri,
-        public ?string $qrDataUri,
+        public string $totpUri,
     ) {
     }
 }

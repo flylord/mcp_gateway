@@ -14,7 +14,7 @@ Server rendered sign in for a pending `/authorize` request: username, password, 
 
 ## Flow
 1. `GET /login?request=<id>`: unknown or expired id gives 400; no or empty `request` renders the standalone form. Otherwise sets `gw_login` (random, `Path=/login; HttpOnly; SameSite=Strict; Max-Age=1800`, `Secure` when the issuer is https) unless already present, and renders the form with the client name, upstream name and a CSRF token (HMAC of the cookie value with a key derived from `GATEWAY_JWT_SIGNING_KEY`).
-2. `POST /login`: bad or missing CSRF token or cookie gives 403. Username is trimmed and lowercased. Any failure (unknown user, disabled, locked, wrong password, wrong code) gives 401 with the same message `Invalid username, password or code.`. Unknown users still run an argon2 verify against a dummy hash.
+2. `POST /login`: bad or missing CSRF token or cookie gives 403. Username is trimmed and lowercased. Any failure (unknown user, disabled, locked, wrong password, wrong code) gives 401 with the same message `Invalid username, password or code.`. Unknown users and users awaiting activation (NULL `password_hash`) still run an argon2 verify against a dummy hash and count no failure.
 3. Success with `must_change_password = 1`: 200 password change form carrying a ticket. Otherwise 302 to the client redirect from `complete()` (code, or `access_denied` without a grant).
 4. `POST /login/password`: CSRF check, ticket check (400 if missing), new password at least 8 characters, matching confirmation, different from the current one (400 with message otherwise). Then clears `must_change_password`, deletes the ticket and redirects as above.
 5. Standalone success (also after a password change): creates a `gw_session` cookie and redirects 302 to `/tokens`.

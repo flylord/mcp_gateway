@@ -14,9 +14,9 @@ Admin management of gateway users, their upstream grants and their OAuth tokens.
 ## Commands
 Run in `app/gateway/api` as `pnpm <command>` (each builds first, then runs `dist/cli/main.js`):
 
-- `user:create <email>`: plain user, `is_admin` stays 0. The username is the email, trimmed and lowercased, at most 64 characters. Asks for the password twice without echo (`app/gateway/api/src/cli/ask-secret.ts`, needs a terminal); it must have at least `MIN_PASSWORD_LENGTH` (8) characters and is permanent (`must_change_password = 0`). Prints the TOTP URI and a QR code for an authenticator app (package `qrcode`), never the password. `UserAdmin.createUser()` called without a password (tests) still generates a temporary one.
-- `user:reset-password <username>`: new temporary password, sets `must_change_password`, clears failed logins and lock.
-- `user:reset-totp <username>`: new TOTP secret, prints URI.
+- `user:create <email>`: plain user, `is_admin` stays 0, with no password and no TOTP. The username is the email, trimmed and lowercased, at most 64 characters. Prints an activation link valid 72 hours ([activation.md](activation.md)).
+- `user:reset-password <username>`: clears the password, failed logins and lock, revokes the user's tokens and prints an activation link.
+- `user:reset-totp <username>`: clears the TOTP secret, revokes the user's tokens and prints an activation link.
 - `user:disable <username>`: sets `disabled`, revokes the user's tokens (refresh, codes, access). `user:enable <username>` clears it.
 - `user:unlock <username>`: `failed_logins = 0`, `locked_until = NULL`.
 - `user:list`: username, status (active/disabled, admin, locked), failed logins, upstreams, created time.
@@ -25,8 +25,9 @@ Run in `app/gateway/api` as `pnpm <command>` (each builds first, then runs `dist
 - `tokens:revoke-all [username]`: sets `revoked_at` on active refresh tokens and deletes unused auth codes, and increments `users.token_generation`, for everyone or one user. Issued access tokens are rejected at once by `AccessTokenVerifier`.
 
 ## Data
-TOTP secrets are stored encrypted in `users.totp_secret`. Secrets and passwords are printed only to the admin terminal, never stored in plain text.
+TOTP secrets are stored encrypted in `users.totp_secret`. The CLI never prints a password or a TOTP secret; users set both on the activation page.
 
 ## Tests
 - `app/gateway/api/src/auth/password.spec.ts`, `src/auth/totp.spec.ts` (RFC 6238 vectors), `src/crypto/secret-box.spec.ts`, `src/cli/commands.spec.ts` (fake admin).
 - `app/gateway/api/test/user-admin.e2e-spec.ts`: `UserAdmin` against MariaDB, runs only with `DATABASE_TEST_URL`.
+- `app/gateway/api/test/support/ready-user.ts`: `readyUser(admin, email, password?)` inserts a user who finished activation, for e2e specs that need to sign in.

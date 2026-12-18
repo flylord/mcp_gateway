@@ -44,21 +44,49 @@ final class UserTest extends WebTestCase {
         self::assertNotNull($this->db->connection()->fetchOne('SELECT revoked_at FROM refresh_tokens WHERE user_id = ?', [$id]));
     }
 
-    public function testCreateShowsPasswordAndQrOnceAndStoresSafely(): void {
+    private function linkToken(): string {
+        $link = $this->client->getCrawler()->filter('[data-activation-link]')->text();
+        self::assertMatchesRegularExpression('#^https?://[^/]+/activate/[A-Za-z0-9_-]{43}$#', $link);
+
+        return substr($link, strrpos($link, '/') + 1);
+    }
+
+    public function testCreateShowsALinkAndNoSecrets(): void {
         $this->create('Alice@Example.com');
         self::assertResponseIsSuccessful();
-        $password = $this->client->getCrawler()->filter('[data-temp-password]')->text();
-        self::assertSame(24, strlen($password));
-        self::assertSelectorExists('img[alt="TOTP QR code"]');
-        self::assertSelectorTextContains('body', 'otpauth://totp/');
-        $row = $this->db->user('alice@example.com');
-        self::assertStringStartsWith('$argon2id$', (string) $row['password_hash']);
-        self::assertTrue(password_verify($password, (string) $row['password_hash']));
-        self::assertSame(20, strlen(SecretBox::open($this->db->key(), (string) $row['totp_secret'])));
-        self::assertSame(1, (int) $row['must_change_password']);
-        self::assertSame(0, (int) $row['is_admin']);
-        $this->client->request('GET', '/users');
+        $token = $this->linkToken();
+        self::assertSelectorTextNotContains('body', 'otpauth://');
         self::assertSelectorNotExists('[data-temp-password]');
+        $row = $this->db->user('alice@example.com');
+        self::assertNull($row['password_hash']);
+        self::assertNull($row['totp_secret']);
+        self::assertSame(0, (int) $row['is_admin']);
+        self::assertSame(hash('sha256', $token), $this->db->connection()->fetchOne('SELECT token_hash FROM user_activations WHERE user_id = ?', [$row['id']]));
+    }
+
+    public function testListShowsAwaitingActivationThenLinkExpiredAndANewLinkReplacesTheToken(): void {
+        $this->create('alice@example.com');
+        $id = (int) $this->db->user('alice@example.com')['id'];
+        $crawler = $this->client->request('GET', '/users');
+        self::assertSelectorTextContains('body', 'Awaiting activation');
+        $this->db->connection()->executeStatement('UPDATE user_activations SET expires_at = NOW(3) - INTERVAL 1 HOUR');
+        $crawler = $this->client->request('GET', '/users');
+        self::assertSelectorTextContains('body', 'Link expired');
+        $before = $this->db->connection()->fetchOne('SELECT token_hash FROM user_activations WHERE user_id = ?', [$id]);
+        $this->client->submit($crawler->filter(sprintf('form[action="/users/%d/link"]', $id))->form());
+        self::assertSame(hash('sha256', $this->linkToken()), $this->db->connection()->fetchOne('SELECT token_hash FROM user_activations WHERE user_id = ?', [$id]));
+        self::assertNotSame($before, hash('sha256', $this->linkToken()));
+    }
+
+    public function testLinkExpiresIn72HoursUtcWhateverTheSessionTimezone(): void {
+        $this->client->disableReboot();
+        $this->db->connection()->executeStatement("SET time_zone = '+05:00'");
+        $this->create('alice@example.com');
+        $minutes = (int) $this->db->connection()->fetchOne('SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(3), expires_at) FROM user_activations');
+        self::assertGreaterThanOrEqual(72 * 60 - 1, $minutes);
+        self::assertLessThanOrEqual(72 * 60, $minutes);
+        $this->client->request('GET', '/users');
+        self::assertSelectorTextContains('body', 'Awaiting activation');
     }
 
     public function testUsernamePattern(): void {
@@ -81,7 +109,7 @@ final class UserTest extends WebTestCase {
         }
         $crawler = $this->client->request('GET', '/users');
         $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'carol@example.com', 'upstreams[b2b]' => '1']));
-        self::assertSelectorExists('[data-temp-password]');
+        $this->linkToken();
         $id = (int) $this->db->user('carol@example.com')['id'];
         self::assertSame(['b2b'], $this->db->connection()->fetchFirstColumn('SELECT upstream_name FROM user_upstreams WHERE user_id = ?', [$id]));
     }
@@ -89,45 +117,28 @@ final class UserTest extends WebTestCase {
     public function testCreateWithTheAdminRole(): void {
         $crawler = $this->client->request('GET', '/users');
         $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'dave@example.com', 'role' => 'admin']));
-        self::assertSelectorExists('[data-temp-password]');
+        $this->linkToken();
         self::assertSame(1, (int) $this->db->user('dave@example.com')['is_admin']);
     }
 
-    public function testCreateWithAChosenPassword(): void {
-        $crawler = $this->client->request('GET', '/users');
-        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'erin@example.com', 'password' => 'chosen-secret-1']));
-        self::assertSelectorTextContains('[data-temp-password]', 'chosen-secret-1');
-        self::assertSelectorTextNotContains('body', 'must be changed');
-        $row = $this->db->user('erin@example.com');
-        self::assertTrue(password_verify('chosen-secret-1', (string) $row['password_hash']));
-        self::assertSame(0, (int) $row['must_change_password']);
-    }
-
-    public function testCreateRejectsAShortPassword(): void {
-        $crawler = $this->client->request('GET', '/users');
-        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'frank@example.com', 'password' => 'short']));
-        self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('#add-user', 'at least 8 characters');
-        self::assertSame([], $this->db->user('frank@example.com'));
-    }
-
-    public function testResetPasswordRevokesAndForcesAChange(): void {
+    public function testResetPasswordClearsItRevokesAndShowsALink(): void {
         $id = $this->db->createUser('alice', admin: false)['id'];
         $this->seedToken($id);
         $this->action($id, 'reset-password');
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('[data-temp-password]');
-        self::assertSame(1, (int) $this->db->user('alice')['must_change_password']);
+        $this->linkToken();
+        self::assertNull($this->db->user('alice')['password_hash']);
+        self::assertNotNull($this->db->user('alice')['totp_secret']);
         $this->assertRevoked('alice', $id);
     }
 
-    public function testResetTotpRevokesAndShowsANewQr(): void {
+    public function testResetTotpClearsItRevokesAndShowsALink(): void {
         $id = $this->db->createUser('alice', admin: false)['id'];
-        $before = $this->db->user('alice')['totp_secret'];
         $this->seedToken($id);
         $this->action($id, 'reset-totp');
-        self::assertSelectorExists('img[alt="TOTP QR code"]');
-        self::assertNotSame($before, $this->db->user('alice')['totp_secret']);
+        $this->linkToken();
+        self::assertSelectorTextNotContains('body', 'otpauth://');
+        self::assertNull($this->db->user('alice')['totp_secret']);
         $this->assertRevoked('alice', $id);
     }
 

@@ -6,7 +6,7 @@ namespace App\Controller;
 
 use App\Security\AdminUser;
 use App\Service\AccessService;
-use App\Service\PasswordChangeService;
+use App\Service\ActivationLinks;
 use App\Service\UserService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -34,14 +34,13 @@ final class UserController extends AbstractController {
         $email = trim((string) $request->request->get('email'));
         $wanted = array_keys($request->request->all('upstreams'));
         $admin = $request->request->get('role') === 'admin';
-        $password = (string) $request->request->get('password');
-        $result = $this->users->create($email, $admin, $password === '' ? null : $password);
-        if ($result['id'] === null || $result['credentials'] === null) {
+        $result = $this->users->create($email, $admin);
+        if ($result['id'] === null || $result['link'] === null) {
             return $this->renderList($email, $wanted, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY, $admin);
         }
         $this->access->save($result['id'], $wanted);
 
-        return $this->render('users/credentials.html.twig', ['credentials' => $result['credentials'], 'created' => true, 'chosen' => $password !== '']);
+        return $this->renderLink($email, $result['link'], 'Created');
     }
 
     /** @param list<int|string> $wanted */
@@ -51,7 +50,6 @@ final class UserController extends AbstractController {
         return $this->render('users/index.html.twig', [
             'users' => $this->users->list(),
             'me' => $this->me()->id,
-            'min_password_length' => PasswordChangeService::MIN_LENGTH,
             'form' => ['email' => $email, 'admin' => $admin, 'error' => $error, 'upstreams' => $upstreams],
         ], new Response(status: $status));
     }
@@ -63,7 +61,7 @@ final class UserController extends AbstractController {
             return $this->redirect('/users');
         }
 
-        return $this->render('users/credentials.html.twig', ['credentials' => $this->users->resetPassword($user), 'created' => false]);
+        return $this->renderLink((string) $user['username'], $this->users->resetPassword($user), 'Password cleared for');
     }
 
     #[Route('/users/{id}/reset-totp', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -73,7 +71,21 @@ final class UserController extends AbstractController {
             return $this->redirect('/users');
         }
 
-        return $this->render('users/credentials.html.twig', ['credentials' => $this->users->resetTotp($user), 'created' => false]);
+        return $this->renderLink((string) $user['username'], $this->users->resetTotp($user), 'TOTP cleared for');
+    }
+
+    #[Route('/users/{id}/link', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function newLink(Request $request, int $id): Response {
+        $user = $this->user($id);
+        if (!$this->validCsrf($request, 'user_action')) {
+            return $this->redirect('/users');
+        }
+
+        return $this->renderLink((string) $user['username'], $this->users->newLink($user), 'New link for');
+    }
+
+    private function renderLink(string $username, string $link, string $heading): Response {
+        return $this->render('users/link.html.twig', ['username' => strtolower(trim($username)), 'link' => $link, 'heading' => $heading, 'hours' => ActivationLinks::TTL_HOURS]);
     }
 
     #[Route('/users/{id}/unlock', requirements: ['id' => '\d+'], methods: ['POST'])]

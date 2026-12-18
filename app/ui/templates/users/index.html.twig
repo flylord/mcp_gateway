@@ -34,6 +34,8 @@
                     <div class="flex flex-wrap items-center gap-2">
                         {% if user.disabled %}<span class="badge-red">Disabled</span>
                         {% elseif user.locked %}<span class="badge-amber">Locked</span>
+                        {% elseif user.pending and user.link_expired %}<span class="badge-red">Link expired</span>
+                        {% elseif user.pending %}<span class="badge-amber">Awaiting activation</span>
                         {% else %}<span class="badge-green">Active</span>{% endif %}
                         {% if user.must_change_password %}<span class="badge-gray">Must change password</span>{% endif %}
                     </div>
@@ -44,6 +46,7 @@
                 </td>
                 <td>
                     <div class="flex items-center gap-1.5">
+                        {% if user.pending %}{{ u.action(user.id, 'link', 'New link', 'teal', 'Make a new activation link for ' ~ user.username ~ '? The old link stops working.') }}{% endif %}
                         {{ u.action(user.id, 'reset-password', 'Reset password', 'amber', 'Reset the password of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
                         {{ u.action(user.id, 'reset-totp', 'Reset TOTP', 'violet', 'Reset TOTP of ' ~ user.username ~ '? Their ChatGPT sessions end.') }}
                         {% if user.locked or user.failed_logins > 0 %}{{ u.action(user.id, 'unlock', 'Unlock', 'green') }}{% endif %}
@@ -73,14 +76,6 @@
         <span class="hint">The user signs in with this address.</span>
         {% if form.error %}<span class="error" data-form-error>{{ form.error }}</span>{% endif %}
     </label>
-    <div>
-        <div class="flex items-center justify-between">
-            <label for="new-user-password" class="label">Password</label>
-            <button type="button" data-generate-password class="btn-secondary btn-sm">Generate</button>
-        </div>
-        {% include 'security/_password_input.html.twig' with {name: 'password', id: 'new-user-password', autocomplete: 'new-password', minlength: min_password_length, required: false} %}
-        <span class="hint">At least {{ min_password_length }} characters. Leave empty to get a generated temporary password that must be changed at first sign in.</span>
-    </div>
     <fieldset>
         <legend class="label mb-2">Role</legend>
         <div class="flex items-center gap-6">
@@ -100,7 +95,7 @@
             <p class="hint">No MCP servers yet. Access can be given later with Edit access.</p>
         {% endfor %}
     </fieldset>
-    <p class="hint">After saving you get the password and an authenticator QR code to hand over. They are shown once.</p>
+    <p class="hint">After saving you get an activation link to send to the user. On it they choose a password and set up the authenticator.</p>
     <div class="flex items-center gap-3 pt-2">
         <button type="submit" class="btn-primary">Create user</button>
         <button type="button" popovertarget="add-user" popovertargetaction="hide" class="btn-secondary">Cancel</button>
@@ -113,15 +108,6 @@
     modal.addEventListener('toggle', (event) => {
         if (event.newState === 'open') {
             modal.querySelector('input[name=email]').focus();
-        }
-    });
-    modal.querySelector('[data-generate-password]').addEventListener('click', () => {
-        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-        const bytes = crypto.getRandomValues(new Uint8Array(24));
-        const input = document.getElementById('new-user-password');
-        input.value = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
-        if (input.type === 'password') {
-            input.parentElement.querySelector('[data-toggle-password]').click();
         }
     });
     if (modal.querySelector('[data-form-error]')) {

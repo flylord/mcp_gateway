@@ -1,8 +1,5 @@
 import type { DataSource } from 'typeorm';
-import { generatePassword, hashPassword } from '../auth/password.js';
-import { generateTotpSecret, totpUri } from '../auth/totp.js';
-import { MIN_PASSWORD_LENGTH } from '../auth/login-service.js';
-import { seal } from '../crypto/secret-box.js';
+import { ActivationLinks } from '../auth/activation-links.js';
 
 export interface UserAdminOptions {
   encryptionKey: Buffer;
@@ -29,45 +26,38 @@ export class UserAdmin {
     private readonly options: UserAdminOptions,
   ) {}
 
-  /** Without a chosen password a temporary one is generated; a chosen password is permanent. */
-  async createUser(email: string, chosenPassword?: string): Promise<{ username: string; password: string; totpUri: string }> {
+  /** Creates a user awaiting activation and returns the activation link. */
+  async createUser(email: string): Promise<{ username: string; link: string }> {
     const username = email.trim().toLowerCase();
     if (!EMAIL.test(username) || username.length > MAX_USERNAME) {
       throw new Error(`Invalid username: ${email} (an email address, at most ${MAX_USERNAME} characters)`);
-    }
-    if (chosenPassword !== undefined && chosenPassword.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`The password must have at least ${MIN_PASSWORD_LENGTH} characters`);
     }
     const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
     if (existing.length > 0) {
       throw new Error(`User already exists: ${username}`);
     }
-    const password = chosenPassword ?? generatePassword();
-    const secret = generateTotpSecret();
-    await this.db.query('INSERT INTO users (username, password_hash, must_change_password, totp_secret) VALUES (?, ?, ?, ?)', [
-      username,
-      await hashPassword(password),
-      chosenPassword === undefined ? 1 : 0,
-      seal(this.options.encryptionKey, secret),
-    ]);
-    return { username, password, totpUri: totpUri(secret, username, this.options.issuer) };
+    const result = await this.db.query('INSERT INTO users (username, password_hash, must_change_password, totp_secret) VALUES (?, NULL, 0, NULL)', [username]);
+    return { username, link: await this.links().issue(Number(result.insertId)) };
   }
 
+  /** Clears the password, revokes tokens and returns an activation link. */
   async resetPassword(username: string): Promise<string> {
     const id = await this.userId(username);
-    const password = generatePassword();
-    await this.db.query('UPDATE users SET password_hash = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL WHERE id = ?', [
-      await hashPassword(password),
-      id,
-    ]);
-    return password;
+    await this.db.query('UPDATE users SET password_hash = NULL, must_change_password = 0, failed_logins = 0, locked_until = NULL WHERE id = ?', [id]);
+    await this.revokeTokensWhere('user_id = ?', [id]);
+    return this.links().issue(id);
   }
 
+  /** Clears the TOTP secret, revokes tokens and returns an activation link. */
   async resetTotp(username: string): Promise<string> {
     const id = await this.userId(username);
-    const secret = generateTotpSecret();
-    await this.db.query('UPDATE users SET totp_secret = ? WHERE id = ?', [seal(this.options.encryptionKey, secret), id]);
-    return totpUri(secret, username, this.options.issuer);
+    await this.db.query('UPDATE users SET totp_secret = NULL WHERE id = ?', [id]);
+    await this.revokeTokensWhere('user_id = ?', [id]);
+    return this.links().issue(id);
+  }
+
+  private links(): ActivationLinks {
+    return new ActivationLinks(this.db, this.options);
   }
 
   async disable(username: string): Promise<void> {

@@ -1,9 +1,7 @@
-import QRCode from 'qrcode';
 import type { UserAdmin } from './user-admin.js';
 
 export interface Io {
   out(line: string): void;
-  askSecret(question: string): Promise<string>;
 }
 
 interface Command {
@@ -15,28 +13,24 @@ interface Command {
 export const COMMANDS: Record<string, Command> = {
   'user:create': {
     args: ['email'],
-    async run(admin, [email], { out, askSecret }) {
-      const password = await askSecret('Password: ');
-      if ((await askSecret('Repeat password: ')) !== password) {
-        throw new Error('The passwords do not match');
-      }
-      const { username, totpUri } = await admin.createUser(email!, password);
+    async run(admin, [email], { out }) {
+      const { username, link } = await admin.createUser(email!);
       out(`Created user ${username}`);
-      out(`TOTP URI: ${totpUri}`);
-      out('Scan with an authenticator app:');
-      out(await QRCode.toString(totpUri, { type: 'terminal', small: true }));
+      out(`Activation link (valid 72 hours): ${link}`);
     },
   },
   'user:reset-password': {
     args: ['username'],
     async run(admin, [username], { out }) {
-      out(`New temporary password for ${username}: ${await admin.resetPassword(username!)}`);
+      out(`Password of ${username} cleared and tokens revoked`);
+      out(`Activation link (valid 72 hours): ${await admin.resetPassword(username!)}`);
     },
   },
   'user:reset-totp': {
     args: ['username'],
     async run(admin, [username], { out }) {
-      out(`New TOTP URI for ${username}: ${await admin.resetTotp(username!)}`);
+      out(`TOTP of ${username} cleared and tokens revoked`);
+      out(`Activation link (valid 72 hours): ${await admin.resetTotp(username!)}`);
     },
   },
   'user:disable': {

@@ -9,6 +9,7 @@ import { AUTH_CODE_STORE, type AuthCodeStore } from '../src/oauth/auth-codes.js'
 import { AuthorizationService } from '../src/oauth/authorize.js';
 import { CLIENT_METADATA_FETCHER } from '../src/oauth/client-metadata.provider.js';
 import { describeDb, testConfig } from './support/test-config.js';
+import { readyUser } from './support/ready-user.js';
 
 const issuer = 'https://gw.example.com';
 const clientId = 'https://chatgpt.com/oauth/abc/client.json';
@@ -64,7 +65,7 @@ describeDb('GET /authorize', () => {
   });
 
   it('redirects to login, then a granted user gets a single use code stored by hash', async () => {
-    await admin.createUser('alice@example.com');
+    await readyUser(admin, 'alice@example.com');
     await admin.grant('alice@example.com', 'b2b');
     const response = await request(app.getHttpServer()).get('/authorize').query(query);
     expect(response.status).toBe(302);
@@ -85,14 +86,14 @@ describeDb('GET /authorize', () => {
   });
 
   it('denies a user without a grant in user_upstreams', async () => {
-    await admin.createUser('bob@example.com');
+    await readyUser(admin, 'bob@example.com');
     const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('bob@example.com'), username: 'bob@example.com' }));
     expect(location.searchParams.get('error')).toBe('access_denied');
     expect(location.searchParams.get('code')).toBeNull();
   });
 
   it('rejects an expired code', async () => {
-    await admin.createUser('alice@example.com');
+    await readyUser(admin, 'alice@example.com');
     await admin.grant('alice@example.com', 'b2b');
     const location = new URL(await app.get(AuthorizationService).complete(await loginRequest(), { id: await userId('alice@example.com'), username: 'alice@example.com' }));
     await db.query('UPDATE auth_codes SET expires_at = NOW(3) - INTERVAL 1 SECOND');

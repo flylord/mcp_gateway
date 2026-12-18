@@ -45,7 +45,7 @@ final class AdminAuthenticator extends AbstractAuthenticator {
         $password = (string) $request->request->get('password');
         $code = (string) $request->request->get('totp');
         $row = $this->users->findForLogin($username);
-        if ($row === null) {
+        if ($row === null || $row['password_hash'] === null) {
             PasswordHasher::burnTime($password);
             throw new CustomUserMessageAuthenticationException(self::INVALID);
         }

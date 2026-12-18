@@ -29,7 +29,7 @@ final readonly class CreateAdminCommand {
                 return Command::FAILURE;
             }
         }
-        $result = $this->users->create(trim($username), true, $password);
+        $result = $this->users->createWithSecrets(trim($username), true, $password);
         $credentials = $result['credentials'];
         if ($result['error'] !== null || $credentials === null) {
             $io->error($result['error'] ?? 'The admin was not created.');
@@ -40,7 +40,7 @@ final readonly class CreateAdminCommand {
         $io->writeln('TOTP URI: '.$credentials->totpUri);
         $io->newLine();
         $io->writeln('Scan with an authenticator app:');
-        $io->writeln($this->users->terminalQr((string) $credentials->totpUri));
+        $io->writeln($this->users->terminalQr($credentials->totpUri));
 
         return Command::SUCCESS;
     }

@@ -8,9 +8,9 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 
 ## Key files
 - `app/ui/src/Controller/`: `SecurityController` (login, logout, password), `UpstreamController`, `UserController`, `AccessController`, `HomeController` (`/` redirects to `/login`).
-- `app/ui/src/Command/CreateAdminCommand.php`: console command `app:admin:create <email> [--password=...]`, asks for the password twice (hidden) unless `--password` is given, creates an admin through `UserService::create()` with that password and no forced change, and prints the TOTP URI with a terminal QR code (`UserService::terminalQr()`).
+- `app/ui/src/Command/CreateAdminCommand.php`: console command `app:admin:create <email> [--password=...]`, asks for the password twice (hidden) unless `--password` is given, creates an admin through `UserService::createWithSecrets()` with that password and no forced change, and prints the TOTP URI with a terminal QR code (`UserService::terminalQr()`).
 - `app/ui/src/Security/`: `AdminAuthenticator`, `AdminUser`, `AdminUserProvider`, `LoginEntryPoint`, `MustChangePasswordSubscriber`, `PasswordHasher`.
-- `app/ui/src/Service/`: `UpstreamService`, `UserService`, `AccessService`, `PasswordChangeService`, `TokenRevoker`, `UserCredentials`.
+- `app/ui/src/Service/`: `UpstreamService`, `UserService`, `AccessService`, `PasswordChangeService`, `TokenRevoker`, `UserCredentials` (console only), `ActivationLinks`.
 - `app/ui/src/Repository/`: `UpstreamRepository`, `UserRepository`, `AccessRepository`, `TokenRepository`.
 - `app/ui/src/Upstream/UpstreamInput.php`: form validation for an upstream row, `rest_config` accepted as YAML or JSON and stored as JSON.
 - `app/ui/src/Crypto/`: `SecretBox` (AES-256-GCM, same layout as the gateway), `Totp`.
@@ -28,9 +28,10 @@ Symfony 8.2 with Twig, Doctrine DBAL 4.6 (raw SQL, no ORM), Tailwind CSS standal
 - `GET|POST /password`: forced password change; `MustChangePasswordSubscriber` redirects every other page to it while `must_change_password` is set.
 - `GET /upstreams`: list with the ChatGPT connector URL `{GATEWAY_PUBLIC_URL}/mcp/{name}`.
 - `GET|POST /upstreams/new`, `GET|POST /upstreams/{name}/edit`, `POST /upstreams/{name}/delete`: create, edit, delete an upstream.
-- `GET /users`: list. Add user opens a popover modal on the same page with Email, an optional Password (show password eye, plus a Generate button that fills in 24 random characters in the browser), Role (radio buttons User or Admin, default User) and the MCP servers to grant.
-- `POST /users/new`: creates the user (`role=admin` sets `is_admin = 1`, anything else a plain user) and saves the chosen grants, then shows the password and TOTP once. An empty Password gets a generated temporary password with `must_change_password` set; a password entered in the form (at least `PasswordChangeService::MIN_LENGTH`, 8 characters) is stored as is, with no forced change. On an error the list is rendered again with status 422 and the modal reopened with the message and the typed email; the password field comes back empty.
-- `POST /users/{id}/reset-password`, `/reset-totp`, `/unlock`, `/disable`, `/enable`.
+- `GET /users`: list. Status shows Disabled, Locked, Awaiting activation (password or TOTP not set and a valid link exists), Link expired (not set and no valid link) or Active. Pending users get a New link button. Add user opens a popover modal on the same page with Email, Role (radio buttons User or Admin, default User) and the MCP servers to grant.
+- `POST /users/new`: creates the user with no password and no TOTP (`role=admin` sets `is_admin = 1`, anything else a plain user), saves the chosen grants, and shows the activation link once (`templates/users/link.html.twig`, Copy button). The admin sends it by email; the user sets password and TOTP on the gateway ([activation.md](activation.md)). On an error the list is rendered again with status 422 and the modal reopened with the message and the typed email.
+- `POST /users/{id}/reset-password` clears the password, `/reset-totp` clears the TOTP secret; both revoke tokens and show a new activation link. `POST /users/{id}/link` shows a new link and invalidates the old one. `/unlock`, `/disable`, `/enable`.
+- The admin login refuses a user with NULL `password_hash` like a wrong password, without counting a failure.
 - `GET|POST /users/{id}/access`: choose the upstreams a user may use.
 
 ## Rules
