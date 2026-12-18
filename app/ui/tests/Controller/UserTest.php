@@ -93,6 +93,24 @@ final class UserTest extends WebTestCase {
         self::assertSame(1, (int) $this->db->user('dave@example.com')['is_admin']);
     }
 
+    public function testCreateWithAChosenPassword(): void {
+        $crawler = $this->client->request('GET', '/users');
+        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'erin@example.com', 'password' => 'chosen-secret-1']));
+        self::assertSelectorTextContains('[data-temp-password]', 'chosen-secret-1');
+        self::assertSelectorTextNotContains('body', 'must be changed');
+        $row = $this->db->user('erin@example.com');
+        self::assertTrue(password_verify('chosen-secret-1', (string) $row['password_hash']));
+        self::assertSame(0, (int) $row['must_change_password']);
+    }
+
+    public function testCreateRejectsAShortPassword(): void {
+        $crawler = $this->client->request('GET', '/users');
+        $this->client->submit($crawler->selectButton('Create user')->form(['email' => 'frank@example.com', 'password' => 'short']));
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#add-user', 'at least 8 characters');
+        self::assertSame([], $this->db->user('frank@example.com'));
+    }
+
     public function testResetPasswordRevokesAndForcesAChange(): void {
         $id = $this->db->createUser('alice', admin: false)['id'];
         $this->seedToken($id);

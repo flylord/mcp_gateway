@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Security\AdminUser;
 use App\Service\AccessService;
+use App\Service\PasswordChangeService;
 use App\Service\UserService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,13 +34,14 @@ final class UserController extends AbstractController {
         $email = trim((string) $request->request->get('email'));
         $wanted = array_keys($request->request->all('upstreams'));
         $admin = $request->request->get('role') === 'admin';
-        $result = $this->users->create($email, $admin);
+        $password = (string) $request->request->get('password');
+        $result = $this->users->create($email, $admin, $password === '' ? null : $password);
         if ($result['id'] === null || $result['credentials'] === null) {
             return $this->renderList($email, $wanted, $result['error'], Response::HTTP_UNPROCESSABLE_ENTITY, $admin);
         }
         $this->access->save($result['id'], $wanted);
 
-        return $this->render('users/credentials.html.twig', ['credentials' => $result['credentials'], 'created' => true]);
+        return $this->render('users/credentials.html.twig', ['credentials' => $result['credentials'], 'created' => true, 'chosen' => $password !== '']);
     }
 
     /** @param list<int|string> $wanted */
@@ -49,6 +51,7 @@ final class UserController extends AbstractController {
         return $this->render('users/index.html.twig', [
             'users' => $this->users->list(),
             'me' => $this->me()->id,
+            'min_password_length' => PasswordChangeService::MIN_LENGTH,
             'form' => ['email' => $email, 'admin' => $admin, 'error' => $error, 'upstreams' => $upstreams],
         ], new Response(status: $status));
     }
