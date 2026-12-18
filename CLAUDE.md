@@ -57,7 +57,7 @@ An MCP gateway that lets ChatGPT custom connectors (OAuth only) reach Human's ow
 - Access token 1 hour, refresh token 30 days with rotation, manual revoke of all tokens.
 
 **Users**
-- Multiple users; only admins (`users.is_admin`) create them, in the admin web app in `app/ui/` (Symfony) The admin app's console creates admins (`bin/console app:admin:create`); the gateway CLI creates plain users only.
+- Multiple users; only admins (`users.is_admin`) create them, in the admin web app in `app/ui/` (Symfony). Every user signs in to that app; the only difference is that plain users get no Users section and cannot create or manage users. The admin app's console creates admins (`bin/console app:admin:create`); the gateway CLI creates plain users only.
 - Login: username (an email address), password, TOTP. Lockout after 5 failed attempts.
 - Each user has an explicit list of allowed upstreams; default is none.
 - Rate limit: 60 tool calls per minute per user.

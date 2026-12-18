@@ -23,13 +23,27 @@ final class LoginTest extends WebTestCase {
         self::assertResponseRedirects('/upstreams');
     }
 
-    public function testNonAdminIsRejectedLikeAWrongPasswordAndCounted(): void {
+    public function testUserSignsInSeesServersButNotUsers(): void {
         $user = $this->db->createUser('alice', admin: false);
         $this->db->login('alice', $user['totp']);
-        self::assertResponseRedirects('/login');
-        $this->client->followRedirect();
-        self::assertSelectorTextContains('body', 'Invalid username, password or code');
-        self::assertSame(1, (int) $this->db->user('alice')['failed_logins']);
+        self::assertResponseRedirects('/upstreams');
+        $crawler = $this->client->request('GET', '/upstreams');
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('nav a[href="/users"]'));
+        self::assertSame(0, (int) $this->db->user('alice')['failed_logins']);
+        $this->client->request('GET', '/users');
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/users/new', ['email' => 'x@example.com']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('GET', sprintf('/users/%d/access', $user['id']));
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testAdminSeesUsersInTheMenu(): void {
+        $admin = $this->db->createUser('boss');
+        $this->db->login('boss', $admin['totp']);
+        $crawler = $this->client->request('GET', '/upstreams');
+        self::assertCount(1, $crawler->filter('nav a[href="/users"]'));
     }
 
     public function testAdminAwaitingActivationIsRejectedWithoutAnError(): void {
@@ -90,7 +104,7 @@ final class LoginTest extends WebTestCase {
         $admin = $this->db->createUser('boss');
         $this->db->login('boss', $admin['totp']);
         $this->db->connection()->executeStatement("UPDATE users SET is_admin = 0 WHERE username = 'boss'");
-        $this->client->request('GET', '/upstreams');
+        $this->client->request('GET', '/users');
         self::assertResponseRedirects('/login');
     }
 }

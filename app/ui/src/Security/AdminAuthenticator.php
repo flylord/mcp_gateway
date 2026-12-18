@@ -88,7 +88,6 @@ final class AdminAuthenticator extends AbstractAuthenticator {
         $reason = match (true) {
             !$passwordOk => 'wrong password',
             !$totpOk => 'wrong TOTP code',
-            (int) $row['is_admin'] !== 1 => 'not an admin',
             default => null,
         };
         if ($reason !== null) {

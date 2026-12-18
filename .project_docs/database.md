@@ -36,7 +36,7 @@ Adds `users.token_generation` (int unsigned, default 0). Access JWTs carry it as
 Moves the upstream list into the database. Deletes all rows of `user_upstreams` and `user_credentials` first.
 
 - `upstreams`: name (PK, varchar 64), type (enum `mcp`, `rest`, default `mcp`), url, auth_type (enum `bearer`, `basic`, `api_key`), auth_header (nullable), auth_mode (enum `shared`, `per_user`), secret (varbinary, sealed shared secret, nullable), rest_config (json, nullable), created_at, updated_at (updated on every change). Rules: [configuration.md](configuration.md).
-- `users.is_admin` (tinyint, default 0): only admins can sign in to the admin app ([modules/admin-ui.md](modules/admin-ui.md)).
+- `users.is_admin` (tinyint, default 0): every active user signs in to the admin app; only admins get the Users section (`/users`) ([modules/admin-ui.md](modules/admin-ui.md)).
 - Foreign keys `user_upstreams.upstream_name` and `user_credentials.upstream_name` reference `upstreams.name` with ON DELETE CASCADE, so deleting an upstream drops its grants and stored credentials.
 
 ## Admin app migration `Version20261218000000`

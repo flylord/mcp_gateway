@@ -142,7 +142,7 @@ final class UserController extends AbstractController {
     private function me(): AdminUser {
         $user = $this->getUser();
         if (!$user instanceof AdminUser) {
-            throw new \LogicException('The firewall lets only admins in.');
+            throw new \LogicException('The firewall lets only signed in users in.');
         }
 
         return $user;

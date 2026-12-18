@@ -25,9 +25,9 @@ final readonly class UserRepository {
     }
 
     /** @return array<string, mixed>|null */
-    public function findActiveAdmin(string $username): ?array {
+    public function findActive(string $username): ?array {
         $row = $this->db->fetchAssociative(
-            'SELECT id, username, must_change_password FROM users WHERE username = ? AND is_admin = 1 AND disabled = 0',
+            'SELECT id, username, must_change_password, is_admin FROM users WHERE username = ? AND disabled = 0',
             [$username],
         );
 
