@@ -11,7 +11,7 @@
 
 ## Connection diagnostics
 
-Run `pm2 logs mcp-gateway --lines 100` and follow `[Connection]`. The middleware in `app/gateway/api/src/connection-log.ts` records OAuth discovery, authorize, login, token, credential page and MCP requests on response close. Each line includes method, route, HTTP status (or no_response), elapsed milliseconds and, where available, numeric user ID, recognized RPC method and outcome. Interrupted connections are marked. MCP GET also logs immediately because SSE can remain open. Health checks are excluded.
+For one MCP server, open its Logs page in the admin app: every `/mcp/<name>` and protected resource discovery line is also stored in `connection_log` (see [modules/mcp-proxy.md](modules/mcp-proxy.md)). For OAuth routes run `pm2 logs mcp-gateway --lines 100` and follow `[Connection]`. The middleware in `app/gateway/api/src/connection-log.ts` records OAuth discovery, authorize, login, token, credential page and MCP requests on response close. Each line includes method, route, HTTP status (or no_response), elapsed milliseconds and, where available, numeric user ID, recognized RPC method and outcome. Interrupted connections are marked. MCP GET also logs immediately because SSE can remain open. Health checks are excluded.
 
 For a new connection look for login_required, code_issued (or access_denied), token_issued, then initialize and tools/list. A first unauthenticated 401 is expected. missing_credential can accompany HTTP 200. HTTP success alone does not establish JSON-RPC success. The logger never dumps query strings, headers, bodies or redirect locations. Keep token failure descriptions constant and free of input data.
 

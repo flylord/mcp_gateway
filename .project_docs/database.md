@@ -53,9 +53,13 @@ Every MCP server has an owner.
 - `user_upstreams` and `user_credentials` are dropped. Access to `/mcp/<name>` is decided by `owner_id`.
 - `down()` restores the column and both tables and grants every upstream to its owner.
 
+## Admin app migration `Version20261218200000`
+
+- `connection_log`: id, upstream (varchar 64), user_id (nullable, FK to `users`, SET NULL on delete), created_at (datetime 3), method, rpc (nullable), http_status (nullable; NULL means no response was sent), interrupted, result (nullable), error (nullable, varchar 255), protocol (nullable), ip, duration_ms. Indexes `(upstream, created_at)` and `(created_at)`. Written by the gateway, one row per `/mcp/<name>` and `/.well-known/oauth-protected-resource/mcp/<name>` request; read by the admin Logs page; rows older than 30 days are removed by `pnpm logs:prune`.
+
 ## Writers
 
-The gateway API and the admin app in `app/ui/` share the database. The gateway owns the schema: only its migrations change it. The admin app writes `upstreams`, `users`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
+The gateway API and the admin app in `app/ui/` share the database. Schema changes are Doctrine migrations in `app/ui/migrations`. The gateway writes `audit_log` and `connection_log`. The admin app writes `upstreams`, `users`, and revokes tokens in `refresh_tokens`, `auth_codes`, `users.token_generation`.
 
 ## Local databases
 

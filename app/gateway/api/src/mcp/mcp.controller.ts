@@ -60,9 +60,11 @@ export class McpController {
         log(outcome.status < 400 ? 'ok' : `http_${outcome.status}`);
         return;
       case 'unreachable':
+        res.locals.connectionError = outcome.reason;
         log('upstream_unavailable');
         throw new BadGatewayException({ error: 'upstream_unavailable', error_description: 'The upstream server is not reachable' });
       case 'timeout':
+        res.locals.connectionError = outcome.reason;
         log('upstream_timeout');
         throw new GatewayTimeoutException({ error: 'upstream_timeout', error_description: 'The upstream server did not respond in time' });
       case 'credential_rejected':

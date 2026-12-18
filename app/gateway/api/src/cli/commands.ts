@@ -1,3 +1,4 @@
+import type { ConnectionLogStore } from '../connection-log-store.js';
 import type { UserAdmin } from './user-admin.js';
 
 export interface Io {
@@ -7,10 +8,17 @@ export interface Io {
 interface Command {
   args: string[];
   optional?: boolean;
-  run(admin: UserAdmin, args: string[], io: Io): Promise<void>;
+  run(admin: UserAdmin, args: string[], io: Io, logs?: Pick<ConnectionLogStore, 'prune'>): Promise<void>;
 }
 
 export const COMMANDS: Record<string, Command> = {
+  'logs:prune': {
+    args: [],
+    async run(_admin, _args, { out }, logs) {
+      if (!logs) throw new Error('logs:prune needs the connection log store');
+      out(`Deleted ${await logs.prune(30)} connection log rows older than 30 days`);
+    },
+  },
   'user:create': {
     args: ['email'],
     async run(admin, [email], { out }) {
@@ -75,7 +83,7 @@ export const COMMANDS: Record<string, Command> = {
   },
 };
 
-export async function runCommand(admin: UserAdmin, argv: string[], io: Io): Promise<void> {
+export async function runCommand(admin: UserAdmin, argv: string[], io: Io, logs?: Pick<ConnectionLogStore, 'prune'>): Promise<void> {
   const [name, ...args] = argv;
   const command = name ? COMMANDS[name] : undefined;
   if (!command) {
@@ -86,5 +94,5 @@ export async function runCommand(admin: UserAdmin, argv: string[], io: Io): Prom
     const usage = command.args.map((a) => (command.optional ? `[${a}]` : `<${a}>`)).join(' ');
     throw new Error(`Usage: ${name}${usage ? ` ${usage}` : ''}`);
   }
-  await command.run(admin, args, io);
+  await command.run(admin, args, io, logs);
 }

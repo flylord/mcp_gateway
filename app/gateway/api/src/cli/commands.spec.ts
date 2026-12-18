@@ -78,3 +78,14 @@ describe('runCommand', () => {
     expect((await run(['user:list'])).out).toContain('alice\tactive, admin, locked');
   });
 });
+
+describe('logs:prune', () => {
+  it('deletes rows older than 30 days and reports the count', async () => {
+    const days: number[] = [];
+    const lines: string[] = [];
+    const logs = { prune: async (d: number) => { days.push(d); return 4; } };
+    await runCommand(fakeAdmin() as unknown as UserAdmin, ['logs:prune'], { out: (l) => lines.push(l) }, logs);
+    expect(days).toEqual([30]);
+    expect(lines).toEqual(['Deleted 4 connection log rows older than 30 days']);
+  });
+});

@@ -1,0 +1,51 @@
+{% extends 'base.html.twig' %}
+{% block title %}Logs: {{ name }}{% endblock %}
+{% block body %}
+{% set base = '/upstreams/' ~ name ~ '/logs' %}
+{% set filter = problems ? '&problems=1' : '' %}
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight">Logs: {{ name }}</h1>
+        <p class="mt-1 text-muted">Every request the gateway handled for this MCP server, newest first. Kept for 30 days.</p>
+    </div>
+    <div class="flex gap-2">
+        {% if problems %}
+            <a href="{{ base }}" class="btn-secondary">Show all</a>
+        {% else %}
+            <a href="{{ base }}?problems=1" class="btn-secondary">Problems only</a>
+        {% endif %}
+        <a href="/upstreams" class="btn-secondary">Back</a>
+    </div>
+</div>
+{% if rows is empty %}
+    <div class="card p-10 text-center text-muted">No requests logged yet.</div>
+{% else %}
+<div class="card overflow-x-auto">
+    <table class="data-table">
+        <thead>
+            <tr><th>Time</th><th>Method</th><th>RPC</th><th>Status</th><th>Result</th><th>Error</th><th>User</th><th>IP</th><th class="text-right">Duration</th></tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+            {% set failed = row.result is not null or row.http_status is null or row.http_status >= 400 or row.interrupted %}
+            <tr>
+                <td class="whitespace-nowrap text-muted">{{ row.created_at|date('Y-m-d H:i:s') }}</td>
+                <td>{{ row.method }}</td>
+                <td>{{ row.rpc ?? '' }}</td>
+                <td><span class="{{ failed ? 'badge-red' : 'badge-green' }}">{{ row.http_status ?? 'no response' }}</span>{% if row.interrupted %} <span class="badge-amber">interrupted</span>{% endif %}</td>
+                <td>{{ row.result ?? '' }}</td>
+                <td class="max-w-md break-words text-sm">{{ row.error ?? '' }}</td>
+                <td class="text-muted">{{ row.username ?? '' }}</td>
+                <td class="text-muted">{{ row.ip }}</td>
+                <td class="text-right text-muted">{{ row.duration_ms }} ms</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="mt-4 flex justify-between">
+    <div>{% if page > 1 %}<a class="btn-secondary btn-sm" href="{{ base }}?page={{ page - 1 }}{{ filter }}">Newer</a>{% endif %}</div>
+    <div>{% if has_more %}<a class="btn-secondary btn-sm" href="{{ base }}?page={{ page + 1 }}{{ filter }}">Older</a>{% endif %}</div>
+</div>
+{% endif %}
+{% endblock %}

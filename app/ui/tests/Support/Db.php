@@ -32,6 +32,7 @@ final readonly class Db {
 
     public function reset(): void {
         $db = $this->connection();
+        $db->executeStatement('DELETE FROM connection_log');
         $db->executeStatement('DELETE FROM users');
         $db->executeStatement('DELETE FROM upstreams');
     }

@@ -26,6 +26,12 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstr
 - Over the limit: 429 `{"error":"rate_limited"}` with `Retry-After` in seconds, and the upstream is not called.
 - State lives in process memory: one pm2 instance, reset on restart.
 
+## Connection log
+- `app/gateway/api/src/connection-log.ts`: `createConnectionLog(store)` is the Express middleware registered in `configureApp`. It prints the `[Connection]` pm2 line as before and, for `/mcp/<name>` and `/.well-known/oauth-protected-resource/mcp/<name>`, hands the same fields to `ConnectionLogStore.record()` without awaiting. The upstream name is stored lowercased. A 404 answer (unknown upstream) stores nothing.
+- `app/gateway/api/src/connection-log-store.ts`: inserts one `connection_log` row; a failed insert is logged as `Connection log insert failed: <message>`, never thrown. While 100 inserts are pending (database slow or down) further rows are dropped, with one `Connection log insert skipped` line per episode. `prune(days)` backs `pnpm logs:prune`.
+- `McpProxy.forward` returns `reason` for `unreachable` (innermost error cause message or code, from `upstreamErrorReason` in `src/mcp/upstream-error.ts`, URL credentials removed, at most 255 characters) and `timeout` (`No response headers within <ms> ms`). `McpController` puts it in `res.locals.connectionError`, stored as `error`.
+- Never stored: bodies, arguments, headers, query strings, tokens.
+
 ## Audit log
 - `app/gateway/api/src/mcp/audit-log.ts`: `AuditLog.record(entry, calls)` inserts one `audit_log` row per `tools/call` (user, upstream, tool, start time, duration, status); requests without tool calls write nothing. Arguments, responses and tokens are never stored.
 - `McpController` calls it without awaiting, so the insert never delays or breaks the response; a failed insert is logged with Nest `Logger`, not thrown.
@@ -41,7 +47,6 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstr
 
 ## Constraints
 - POST body limit is `PROXY_BODY_LIMIT` (default 10mb), set by `configureApp()` in `app/gateway/api/src/app-setup.ts`.
-- No audit log yet.
 
 ## Tests and verification
 - `app/gateway/api/src/mcp/proxy-headers.spec.ts` (unit)
@@ -51,4 +56,5 @@ Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstr
 - `app/gateway/api/src/mcp/missing-credential.spec.ts` (unit): replies per method, batch, notifications, GET, DELETE, invalid body
 - `app/gateway/api/src/mcp/tool-calls.spec.ts`, `app/gateway/api/src/mcp/rate-limiter.spec.ts` (unit)
 - `app/gateway/api/src/mcp/audit-log.spec.ts` (unit), `app/gateway/api/test/mcp-audit.e2e-spec.ts` (database): rows hold only the audit columns and no argument, response or token text; statuses for missing credential, unreachable upstream and rate limit; a missing table still returns 200
+- `app/gateway/api/src/connection-log.spec.ts`, `connection-log-store.spec.ts`, `src/mcp/upstream-error.spec.ts` (unit), `app/gateway/api/test/mcp-connection-log.e2e-spec.ts` (database): one row per request with no argument or token text, the ECONNREFUSED reason for a closed port, NULL status without a response, nothing stored for OAuth routes
 - `app/gateway/api/test/mcp-rate-limit.e2e-spec.ts` (database, fake MCP server): 60 calls including a batch pass, `tools/list` not counted, the 61st gets 429 without reaching the upstream, other users unaffected

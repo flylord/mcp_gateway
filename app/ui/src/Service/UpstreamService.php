@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Crypto\SecretBox;
 use App\Infrastructure\GatewayKey;
+use App\Repository\ConnectionLogRepository;
 use App\Repository\UpstreamRepository;
 use App\Upstream\UpstreamInput;
 use App\Upstream\UpstreamInputResult;
@@ -12,6 +13,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class UpstreamService {
     public function __construct(
         private UpstreamRepository $upstreams,
+        private ConnectionLogRepository $logs,
         private GatewayKey $key,
         #[Autowire('%gateway.public_url%')] private string $publicUrl,
     ) {
@@ -58,6 +60,7 @@ final readonly class UpstreamService {
 
     public function delete(string $name): void {
         $this->upstreams->delete($name);
+        $this->logs->deleteFor($name);
     }
 
     private function seal(?string $secret): ?string {

@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
 import { requestHeaders, responseHeaders } from './proxy-headers.js';
+import { upstreamErrorReason } from './upstream-error.js';
 import type { CredentialHeader } from './upstream-authorization.js';
 
 export interface ProxyTarget {
@@ -9,7 +10,7 @@ export interface ProxyTarget {
   header: CredentialHeader | undefined;
 }
 
-export type ProxyOutcome = { kind: 'relayed'; status: number } | { kind: 'unreachable' } | { kind: 'timeout' } | { kind: 'credential_rejected' };
+export type ProxyOutcome = { kind: 'relayed'; status: number } | { kind: 'unreachable'; reason: string } | { kind: 'timeout'; reason: string } | { kind: 'credential_rejected' };
 
 interface RawBodyRequest extends Request {
   rawBody?: Buffer;
@@ -45,9 +46,9 @@ export class McpProxy {
         redirect: 'manual',
         signal: abort.signal,
       } as RequestInit);
-    } catch {
+    } catch (error) {
       res.off('close', onClose);
-      return timedOut ? { kind: 'timeout' } : { kind: 'unreachable' };
+      return timedOut ? { kind: 'timeout', reason: `No response headers within ${this.timeoutMs} ms` } : { kind: 'unreachable', reason: upstreamErrorReason(error) };
     } finally {
       clearTimeout(timer);
     }

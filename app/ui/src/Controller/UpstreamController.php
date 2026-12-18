@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Security\AdminUser;
+use App\Service\ConnectionLogService;
 use App\Service\UpstreamService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -11,7 +12,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class UpstreamController extends AbstractController {
-    public function __construct(private readonly UpstreamService $upstreams) {
+    public function __construct(private readonly UpstreamService $upstreams, private readonly ConnectionLogService $logs) {
     }
 
     #[Route('/upstreams', name: 'upstreams', methods: ['GET'])]
@@ -52,6 +53,19 @@ final class UpstreamController extends AbstractController {
         }
 
         return $this->saved($name);
+    }
+
+    #[Route('/upstreams/{name}/logs', name: 'upstream_logs', methods: ['GET'])]
+    public function logs(Request $request, string $name): Response {
+        $this->current($name);
+        $page = min(max(1, $request->query->getInt('page', 1)), ConnectionLogService::MAX_PAGE);
+        $problems = $request->query->getBoolean('problems');
+
+        return $this->render('upstreams/logs.html.twig', [
+            'name' => $name,
+            'page' => $page,
+            'problems' => $problems,
+        ] + $this->logs->page($name, $page, $problems));
     }
 
     #[Route('/upstreams/{name}/delete', name: 'upstream_delete', methods: ['POST'])]

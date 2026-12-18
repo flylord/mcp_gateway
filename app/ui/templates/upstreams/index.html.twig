@@ -28,7 +28,7 @@
                         <button type="button" data-copy="{{ upstream.chatgpt_url }}" class="btn-secondary btn-sm">Copy</button>
                     </div>
                 </td>
-                <td class="text-right"><a class="btn-secondary btn-sm" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
+                <td class="text-right whitespace-nowrap"><a class="btn-secondary btn-sm" href="/upstreams/{{ upstream.name }}/logs">Logs</a> <a class="btn-secondary btn-sm" href="/upstreams/{{ upstream.name }}/edit">Edit</a></td>
             </tr>
         {% endfor %}
         </tbody>

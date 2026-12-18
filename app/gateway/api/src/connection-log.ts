@@ -1,10 +1,12 @@
 import { isIP } from 'node:net';
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Response } from 'express';
+import type { ConnectionLogStore } from './connection-log-store.js';
 import type { McpRequest } from './mcp/mcp-auth.guard.js';
 
 const logger = new Logger('Connection');
 const route = /^\/(?:authorize|login(?:\/password)?|tokens?|\.well-known\/oauth-authorization-server|\.well-known\/oauth-protected-resource(?:\/mcp\/[a-z0-9_-]{1,64})?|mcp\/[a-z0-9_-]{1,64})\/?$/i;
+const upstreamPath = /^\/(?:\.well-known\/oauth-protected-resource\/)?mcp\/([a-z0-9_-]{1,64})\/?$/i;
 const methods = new Set(['server/discover', 'subscriptions/listen', 'initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'resources/list', 'prompts/list', 'ping']);
 
 function rpc(body: unknown): string {
@@ -24,29 +26,51 @@ function clientIp(req: McpRequest): string {
 }
 
 // Register before body parsing so even rejected requests and interrupted streams are visible.
-export function connectionLog(req: McpRequest, res: Response, next: NextFunction): void {
+export function createConnectionLog(store?: Pick<ConnectionLogStore, 'record'>) {
+  return (req: McpRequest, res: Response, next: NextFunction): void => connectionLog(req, res, next, store);
+}
+
+export function connectionLog(req: McpRequest, res: Response, next: NextFunction, store?: Pick<ConnectionLogStore, 'record'>): void {
   const path = req.path;
   if (!route.test(path)) return next();
   const start = performance.now();
   const mcp = /^\/mcp\//i.test(path);
   const prefix = req.method + ' ' + path;
-  const ip = 'ip=' + clientIp(req);
+  const address = clientIp(req);
+  const ip = 'ip=' + address;
+  const createdAt = new Date();
   if (mcp && req.method === 'GET') logger.log(prefix + ' started ' + ip);
   res.once('close', () => {
     const user = req.mcpClaims?.userId ?? res.locals.connectionUser;
+    let rpcMethod: string | null = null;
+    let protocol: string | null = null;
     const fields = [prefix, res.headersSent ? String(res.statusCode) : 'no_response'];
     if (!res.writableFinished) fields.push('interrupted');
     if (user !== undefined) fields.push('user=' + user);
     if (mcp && req.method === 'POST') {
-      fields.push('rpc=' + rpc(req.body));
+      rpcMethod = rpc(req.body);
+      fields.push('rpc=' + rpcMethod);
       const version = req.headers['mcp-protocol-version'];
-      if (typeof version === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(version)) fields.push('protocol=' + version);
+      if (typeof version === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(version)) {
+        protocol = version;
+        fields.push('protocol=' + version);
+      }
       fields.push('methodHeader=' + (req.headers['mcp-method'] ? 'yes' : 'no'));
     }
     if (res.locals.connectionResult) fields.push('result=' + res.locals.connectionResult);
     fields.push(ip);
-    fields.push(Math.round(performance.now() - start) + 'ms');
+    const durationMs = Math.round(performance.now() - start);
+    fields.push(durationMs + 'ms');
     logger.log(fields.join(' '));
+    const upstream = upstreamPath.exec(path)?.[1];
+    if (store && upstream && !(res.headersSent && res.statusCode === 404)) {
+      const error = res.locals.connectionError;
+      void store.record({
+        upstream: upstream.toLowerCase(), userId: typeof user === 'number' ? user : null, createdAt, method: req.method, rpc: rpcMethod,
+        httpStatus: res.headersSent ? res.statusCode : null, interrupted: !res.writableFinished, result: res.locals.connectionResult ?? null,
+        error: typeof error === 'string' ? error : null, protocol, ip: address, durationMs,
+      });
+    }
   });
   next();
 }
