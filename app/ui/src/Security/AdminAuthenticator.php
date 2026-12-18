@@ -6,7 +6,9 @@ use App\Crypto\SecretBox;
 use App\Crypto\Totp;
 use App\Infrastructure\GatewayKey;
 use App\Repository\UserRepository;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,6 +32,7 @@ final class AdminAuthenticator extends AbstractAuthenticator {
         private readonly GatewayKey $key,
         private readonly CsrfTokenManagerInterface $csrf,
         #[Autowire('%gateway.lock_minutes%')] private readonly int $lockMinutes,
+        #[Target('login')] private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -37,37 +40,71 @@ final class AdminAuthenticator extends AbstractAuthenticator {
         return $request->isMethod('POST') && $request->getPathInfo() === '/login';
     }
 
-    public function authenticate(Request $request): \Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport {
-        if (!$this->csrf->isTokenValid(new CsrfToken('login', (string) $request->request->get('_csrf_token')))) {
-            throw new CustomUserMessageAuthenticationException('The form expired, try again.');
-        }
+    public function authenticate(Request $request): SelfValidatingPassport {
         $username = trim((string) $request->request->get('username'));
+        $context = ['username' => $username, 'ip' => $request->getClientIp(), 'user_agent' => (string) $request->headers->get('User-Agent')];
+        try {
+            return $this->check($request, $username, $context);
+        } catch (AuthenticationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            $this->logger->error('Admin login error: {error}', $context + ['error' => $e->getMessage(), 'exception' => $e]);
+            throw $e;
+        }
+    }
+
+    /** @param array<string, mixed> $context */
+    private function check(Request $request, string $username, array $context): SelfValidatingPassport {
+        if (!$this->csrf->isTokenValid(new CsrfToken('login', (string) $request->request->get('_csrf_token')))) {
+            $this->fail('expired CSRF token', $context, 'The form expired, try again.');
+        }
         $password = (string) $request->request->get('password');
         $code = (string) $request->request->get('totp');
         $row = $this->users->findForLogin($username);
-        if ($row === null || $row['password_hash'] === null) {
+        if ($row === null) {
             PasswordHasher::burnTime($password);
-            throw new CustomUserMessageAuthenticationException(self::INVALID);
+            $this->fail('unknown user', $context);
         }
-        if ((int) $row['disabled'] === 1 || (int) $row['locked'] === 1) {
-            throw new CustomUserMessageAuthenticationException(self::INVALID);
+        $context['user_id'] = (int) $row['id'];
+        if ($row['password_hash'] === null) {
+            PasswordHasher::burnTime($password);
+            $this->fail('account awaiting activation', $context);
+        }
+        if ((int) $row['disabled'] === 1) {
+            $this->fail('account disabled', $context);
+        }
+        if ((int) $row['locked'] === 1) {
+            $this->fail('account locked', $context);
         }
         $passwordOk = PasswordHasher::verify($password, $row['password_hash']);
         $totpOk = false;
         if ($row['totp_secret'] !== null) {
             try {
                 $totpOk = Totp::verify(SecretBox::open($this->key->bytes, $row['totp_secret']), $code, time());
-            } catch (\RuntimeException) {
-                $totpOk = false;
+            } catch (\RuntimeException $e) {
+                $this->logger->error('Admin login error: TOTP secret cannot be decrypted: {error}', $context + ['error' => $e->getMessage()]);
             }
         }
-        if (!$passwordOk || !$totpOk || (int) $row['is_admin'] !== 1) {
+        $reason = match (true) {
+            !$passwordOk => 'wrong password',
+            !$totpOk => 'wrong TOTP code',
+            (int) $row['is_admin'] !== 1 => 'not an admin',
+            default => null,
+        };
+        if ($reason !== null) {
             $this->users->recordFailure((int) $row['id'], $this->lockMinutes);
-            throw new CustomUserMessageAuthenticationException(self::INVALID);
+            $this->fail($reason, $context);
         }
         $this->users->recordSuccess((int) $row['id']);
+        $this->logger->info('Admin login succeeded for {username}', $context);
 
         return new SelfValidatingPassport(new UserBadge($row['username']));
+    }
+
+    /** @param array<string, mixed> $context */
+    private function fail(string $reason, array $context, string $message = self::INVALID): never {
+        $this->logger->warning('Admin login failed for {username}: {reason}', $context + ['reason' => $reason]);
+        throw new CustomUserMessageAuthenticationException($message);
     }
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): \Symfony\Component\HttpFoundation\RedirectResponse {
