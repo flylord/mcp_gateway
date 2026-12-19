@@ -65,12 +65,15 @@ describeDb('connection log', () => {
     return [];
   };
 
-  it('stores a relayed request without any request or response content', async () => {
+  it('stores a relayed request with its body and headers, credentials redacted', async () => {
     expect((await post('up')).status).toBe(200);
     const [row, ...rest] = await rows();
     expect(rest).toEqual([]);
     expect(row).toMatchObject({ upstream: 'up', user_id: userId, method: 'POST', rpc: 'tools/call', tool: 'echo', http_status: 200, interrupted: 0, result: null, error: null });
-    expect(JSON.stringify(row)).not.toContain(secretArgument);
+    expect(JSON.parse(row!.request_body as string)).toMatchObject({ method: 'tools/call', params: { arguments: { text: secretArgument } } });
+    const headers = JSON.parse(row!.request_headers as string) as Record<string, string>;
+    expect(headers).toMatchObject({ authorization: '[redacted]', accept: 'application/json, text/event-stream' });
+    expect(JSON.stringify(row)).not.toContain('Bearer');
     expect(JSON.stringify(row)).not.toContain('upstream-secret-token');
   });
 

@@ -1,7 +1,7 @@
 # MCP proxy
 
 ## Responsibility
-Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstreams` table, after `McpAuthGuard` (see [mcp-access.md](mcp-access.md)). Does not filter or log MCP content; it reads only the JSON RPC method and tool name of POST bodies to count tool calls.
+Transparent passthrough from `/mcp/<name>` to the upstream `url` from the `upstreams` table, after `McpAuthGuard` (see [mcp-access.md](mcp-access.md)). Does not filter MCP content; it reads only the JSON RPC method and tool name of POST bodies to count tool calls. The connection log (`connection-log.ts`) stores each request's headers, credentials redacted, and its body up to 64 KB in `connection_log`; responses are never stored.
 
 ## Entry points and key files
 - `app/gateway/api/src/mcp/mcp.controller.ts`: `McpController.handle`, looks up the upstream, asks `UPSTREAM_AUTHORIZATION` for the credential, calls `McpProxy.forward`

@@ -71,6 +71,7 @@ An MCP gateway that lets ChatGPT custom connectors (OAuth only) reach Human's ow
 **Persistence and logging**
 - MariaDB for users, OAuth state and encrypted tokens.
 - Audit log per tool call: user, upstream, tool, time, status, duration. Never arguments, responses or tokens.
+- Connection log per MCP request (`connection_log`, 30 days) stores the request headers and body for the Logs page, with `Authorization`, `Cookie` and `Proxy-Authorization` redacted. Never responses or tokens.
 
 **Phase 2: REST adapter**
 - Tools generated from an OpenAPI spec, limited to an allowlist of operations. APIs without a spec get a hand written YAML description.

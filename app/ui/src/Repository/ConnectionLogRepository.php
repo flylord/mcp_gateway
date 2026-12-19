@@ -23,7 +23,7 @@ final readonly class ConnectionLogRepository {
         $problems = $problemsOnly ? ' AND (l.result IS NOT NULL OR l.http_status IS NULL OR l.http_status >= 400 OR l.interrupted = 1)' : '';
 
         return $this->db->fetchAllAssociative(
-            'SELECT l.created_at, l.method, l.rpc, l.tool, l.http_status, l.interrupted, l.result, l.error, l.protocol, l.ip, l.duration_ms, u.username
+            'SELECT l.created_at, l.method, l.rpc, l.tool, l.http_status, l.interrupted, l.result, l.error, l.protocol, l.ip, l.request_headers, l.request_body, l.duration_ms, u.username
              FROM connection_log l LEFT JOIN users u ON u.id = l.user_id
              WHERE l.upstream = ?'.$problems.' ORDER BY l.created_at DESC, l.id DESC LIMIT '.$limit.' OFFSET '.$offset,
             [$upstream],

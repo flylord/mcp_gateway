@@ -7,6 +7,8 @@ export interface ConnectionEntry {
   method: string;
   rpc: string | null;
   tool: string | null;
+  requestHeaders: Record<string, string> | null;
+  requestBody: string | null;
   httpStatus: number | null;
   interrupted: boolean;
   result: string | null;
@@ -39,10 +41,10 @@ export class ConnectionLogStore {
     }
     this.skipping = false;
     this.pending++;
-    const params = [e.upstream, e.userId, e.createdAt, e.method, e.rpc, e.tool, e.httpStatus, e.interrupted ? 1 : 0, e.result, e.error, e.protocol, e.ip, Math.max(0, Math.round(e.durationMs))];
+    const params = [e.upstream, e.userId, e.createdAt, e.method, e.rpc, e.tool, e.httpStatus, e.interrupted ? 1 : 0, e.result, e.error, e.protocol, e.ip, e.requestHeaders === null ? null : JSON.stringify(e.requestHeaders), e.requestBody, Math.max(0, Math.round(e.durationMs))];
     try {
       await this.db.query(
-        'INSERT INTO connection_log (upstream, user_id, created_at, method, rpc, tool, http_status, interrupted, result, error, protocol, ip, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO connection_log (upstream, user_id, created_at, method, rpc, tool, http_status, interrupted, result, error, protocol, ip, request_headers, request_body, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         params,
       );
     } catch (error) {

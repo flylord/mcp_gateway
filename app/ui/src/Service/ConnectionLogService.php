@@ -21,7 +21,25 @@ final readonly class ConnectionLogService {
         $page = min(max(1, $page), self::MAX_PAGE);
         $rows = $this->logs->newest($upstream, $problemsOnly, self::PAGE_SIZE + 1, ($page - 1) * self::PAGE_SIZE);
 
-        return ['rows' => array_slice($rows, 0, self::PAGE_SIZE), 'has_more' => count($rows) > self::PAGE_SIZE];
+        return ['rows' => array_map(self::details(...), array_slice($rows, 0, self::PAGE_SIZE)), 'has_more' => count($rows) > self::PAGE_SIZE];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private static function details(array $row): array {
+        $headers = is_string($row['request_headers'] ?? null) ? json_decode($row['request_headers'], true) : null;
+        $row['headers'] = is_array($headers) ? $headers : [];
+        $body = $row['request_body'] ?? null;
+        if (is_string($body)) {
+            $decoded = json_decode($body);
+            $body = json_last_error() === JSON_ERROR_NONE ? json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : $body;
+        }
+        $row['body'] = is_string($body) ? $body : null;
+
+        return $row;
     }
 
     public function prune(): int {

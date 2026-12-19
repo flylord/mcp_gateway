@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import type { McpRequest } from './mcp/mcp-auth.guard.js';
-import { connectionLog, createConnectionLog } from './connection-log.js';
+import { connectionLog, createConnectionLog, maxBodyBytes, requestBody } from './connection-log.js';
 import type { ConnectionEntry } from './connection-log-store.js';
 
 function simulate(path: string, method: string, rpc: string, finished = true, peer = '127.0.0.1', real = '192.0.2.1'): string[] {
@@ -62,11 +62,18 @@ function record(path: string, method: string, locals: Record<string, unknown> = 
 }
 
 describe('database rows', () => {
-  it('stores MCP requests per upstream without request data', () => {
+  it('stores MCP requests per upstream with body and headers, credentials redacted', () => {
     const [entry, ...rest] = record('/mcp/PM', 'POST');
     expect(rest).toEqual([]);
     expect(entry).toMatchObject({ upstream: 'pm', userId: 7, method: 'POST', rpc: 'tools/list', httpStatus: 200, interrupted: false, result: null, error: null, protocol: '2025-06-18', ip: '192.0.2.1' });
-    expect(JSON.stringify(entry)).not.toContain('SECRET');
+    expect(entry!.requestHeaders).toEqual({ 'x-real-ip': '192.0.2.1', authorization: '[redacted]', 'mcp-protocol-version': '2025-06-18' });
+    expect(JSON.parse(entry!.requestBody!)).toEqual({ method: 'tools/list', params: { arguments: 'SECRET' } });
+    expect(JSON.stringify(entry!.requestHeaders)).not.toContain('SECRET');
+  });
+
+  it('cuts a body over the limit', () => {
+    const req = { headers: {}, rawBody: Buffer.alloc(maxBodyBytes + 10, 'a') } as unknown as McpRequest;
+    expect(requestBody(req)).toBe('a'.repeat(maxBodyBytes) + '\n[truncated]');
   });
 
   it('stores result, error and a missing response', () => {

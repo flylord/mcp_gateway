@@ -17,13 +17,56 @@ function rpc(body: unknown): string {
 
 function toolNames(body: unknown): string | null {
   const messages = Array.isArray(body) ? body : [body];
-  const names = messages.flatMap((m) => {
+  const names = messages.flatMap((m): string[] => {
     const msg = m as { method?: unknown; params?: { name?: unknown } } | null;
-    if (msg?.method !== 'tools/call') return [];
+    if (msg?.method !== 'tools/call') {
+      return [];
+    }
     const name = msg.params?.name;
     return typeof name === 'string' && /^[\w.\/-]{1,128}$/.test(name) ? [name] : ['?'];
   });
-  return names.length ? names.join(',').slice(0, 128) : null;
+  return names.length > 0 ? names.join(',').slice(0, 128) : null;
+}
+
+const redacted = new Set(['authorization', 'cookie', 'proxy-authorization']);
+export const maxBodyBytes = 64 * 1024;
+
+export function requestHeaders(req: McpRequest): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value === undefined) {
+      continue;
+    }
+    out[name] = redacted.has(name) ? '[redacted]' : Array.isArray(value) ? value.join(', ') : value;
+  }
+  return out;
+}
+
+function bodyText(req: McpRequest): string {
+  const raw = (req as McpRequest & { rawBody?: Buffer }).rawBody;
+  if (raw !== undefined) {
+    return raw.toString('utf8');
+  }
+  const body: unknown = req.body;
+  if (body === undefined || body === null) {
+    return '';
+  }
+  if (typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length === 0) {
+    return '';
+  }
+  return JSON.stringify(body);
+}
+
+export function requestBody(req: McpRequest): string | null {
+  const text = bodyText(req);
+  if (text === '') {
+    return null;
+  }
+  const bytes = Buffer.from(text, 'utf8');
+  if (bytes.length <= maxBodyBytes) {
+    return text;
+  }
+  return bytes.subarray(0, maxBodyBytes).toString('utf8') + '\n[truncated]';
 }
 
 // The deployed nginx overwrites X-Real-IP and connects over loopback.
@@ -63,7 +106,9 @@ export function connectionLog(req: McpRequest, res: Response, next: NextFunction
       rpcMethod = rpc(req.body);
       fields.push('rpc=' + rpcMethod);
       tool = toolNames(req.body);
-      if (tool) fields.push('tool=' + tool);
+      if (tool !== null) {
+        fields.push('tool=' + tool);
+      }
       const version = req.headers['mcp-protocol-version'];
       if (typeof version === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(version)) {
         protocol = version;
@@ -83,6 +128,7 @@ export function connectionLog(req: McpRequest, res: Response, next: NextFunction
         upstream: upstream.toLowerCase(), userId: typeof user === 'number' ? user : null, createdAt, method: req.method, rpc: rpcMethod, tool,
         httpStatus: res.headersSent ? res.statusCode : null, interrupted: !res.writableFinished, result: res.locals.connectionResult ?? null,
         error: typeof error === 'string' ? error : null, protocol, ip: address, durationMs,
+        requestHeaders: requestHeaders(req), requestBody: requestBody(req),
       });
     }
   });
