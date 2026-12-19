@@ -69,7 +69,7 @@ describeDb('connection log', () => {
     expect((await post('up')).status).toBe(200);
     const [row, ...rest] = await rows();
     expect(rest).toEqual([]);
-    expect(row).toMatchObject({ upstream: 'up', user_id: userId, method: 'POST', rpc: 'tools/call', http_status: 200, interrupted: 0, result: null, error: null });
+    expect(row).toMatchObject({ upstream: 'up', user_id: userId, method: 'POST', rpc: 'tools/call', tool: 'echo', http_status: 200, interrupted: 0, result: null, error: null });
     expect(JSON.stringify(row)).not.toContain(secretArgument);
     expect(JSON.stringify(row)).not.toContain('upstream-secret-token');
   });

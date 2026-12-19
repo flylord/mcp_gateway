@@ -55,7 +55,7 @@ Every MCP server has an owner.
 
 ## Admin app migration `Version20261218200000`
 
-- `connection_log`: id, upstream (varchar 64), user_id (nullable, FK to `users`, SET NULL on delete), created_at (datetime 3), method, rpc (nullable), http_status (nullable; NULL means no response was sent), interrupted, result (nullable), error (nullable, varchar 255), protocol (nullable), ip, duration_ms. Indexes `(upstream, created_at)` and `(created_at)`. Written by the gateway, one row per `/mcp/<name>` and `/.well-known/oauth-protected-resource/mcp/<name>` request; read by the admin Logs page; rows older than 30 days are removed by the admin app console command `app:logs:prune`.
+- `connection_log`: id, upstream (varchar 64), user_id (nullable, FK to `users`, SET NULL on delete), created_at (datetime 3), method, rpc (nullable), tool (nullable, varchar 128; the `tools/call` tool name, comma joined for a batch, `?` for an invalid name), http_status (nullable; NULL means no response was sent), interrupted, result (nullable), error (nullable, varchar 255), protocol (nullable), ip, duration_ms. Indexes `(upstream, created_at)` and `(created_at)`. Written by the gateway, one row per `/mcp/<name>` and `/.well-known/oauth-protected-resource/mcp/<name>` request; read by the admin Logs page; rows older than 30 days are removed by the admin app console command `app:logs:prune`.
 
 ## Writers
 

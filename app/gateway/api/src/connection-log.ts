@@ -15,6 +15,17 @@ function rpc(body: unknown): string {
   return typeof method === 'string' && methods.has(method) ? method : 'other';
 }
 
+function toolNames(body: unknown): string | null {
+  const messages = Array.isArray(body) ? body : [body];
+  const names = messages.flatMap((m) => {
+    const msg = m as { method?: unknown; params?: { name?: unknown } } | null;
+    if (msg?.method !== 'tools/call') return [];
+    const name = msg.params?.name;
+    return typeof name === 'string' && /^[\w.\/-]{1,128}$/.test(name) ? [name] : ['?'];
+  });
+  return names.length ? names.join(',').slice(0, 128) : null;
+}
+
 // The deployed nginx overwrites X-Real-IP and connects over loopback.
 function clientIp(req: McpRequest): string {
   const peer = req.socket.remoteAddress;
@@ -43,6 +54,7 @@ export function connectionLog(req: McpRequest, res: Response, next: NextFunction
   res.once('close', () => {
     const user = req.mcpClaims?.userId ?? res.locals.connectionUser;
     let rpcMethod: string | null = null;
+    let tool: string | null = null;
     let protocol: string | null = null;
     const fields = [prefix, res.headersSent ? String(res.statusCode) : 'no_response'];
     if (!res.writableFinished) fields.push('interrupted');
@@ -50,6 +62,8 @@ export function connectionLog(req: McpRequest, res: Response, next: NextFunction
     if (mcp && req.method === 'POST') {
       rpcMethod = rpc(req.body);
       fields.push('rpc=' + rpcMethod);
+      tool = toolNames(req.body);
+      if (tool) fields.push('tool=' + tool);
       const version = req.headers['mcp-protocol-version'];
       if (typeof version === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(version)) {
         protocol = version;
@@ -66,7 +80,7 @@ export function connectionLog(req: McpRequest, res: Response, next: NextFunction
     if (store && upstream && !(res.headersSent && res.statusCode === 404)) {
       const error = res.locals.connectionError;
       void store.record({
-        upstream: upstream.toLowerCase(), userId: typeof user === 'number' ? user : null, createdAt, method: req.method, rpc: rpcMethod,
+        upstream: upstream.toLowerCase(), userId: typeof user === 'number' ? user : null, createdAt, method: req.method, rpc: rpcMethod, tool,
         httpStatus: res.headersSent ? res.statusCode : null, interrupted: !res.writableFinished, result: res.locals.connectionResult ?? null,
         error: typeof error === 'string' ? error : null, protocol, ip: address, durationMs,
       });

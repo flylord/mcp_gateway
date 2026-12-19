@@ -12,7 +12,7 @@ function fakeDb(fail?: Error) {
 }
 
 const entry: ConnectionEntry = {
-  upstream: 'pm', userId: 7, createdAt: new Date(1000), method: 'POST', rpc: 'tools/list', httpStatus: 200,
+  upstream: 'pm', userId: 7, createdAt: new Date(1000), method: 'POST', rpc: 'tools/call', tool: 'echo', httpStatus: 200,
   interrupted: false, result: null, error: null, protocol: '2025-06-18', ip: '192.0.2.1', durationMs: 12,
 };
 
@@ -21,8 +21,8 @@ describe('ConnectionLogStore', () => {
     const db = fakeDb();
     await new ConnectionLogStore(db).record(entry);
     const [sql, params] = db.calls[0]!;
-    expect(sql).toContain('INSERT INTO connection_log (upstream, user_id, created_at, method, rpc, http_status, interrupted, result, error, protocol, ip, duration_ms)');
-    expect(params).toEqual(['pm', 7, new Date(1000), 'POST', 'tools/list', 200, 0, null, null, '2025-06-18', '192.0.2.1', 12]);
+    expect(sql).toContain('INSERT INTO connection_log (upstream, user_id, created_at, method, rpc, tool, http_status, interrupted, result, error, protocol, ip, duration_ms)');
+    expect(params).toEqual(['pm', 7, new Date(1000), 'POST', 'tools/call', 'echo', 200, 0, null, null, '2025-06-18', '192.0.2.1', 12]);
   });
 
   it('logs a failed insert instead of throwing', async () => {
